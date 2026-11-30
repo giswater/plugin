@@ -38,12 +38,12 @@ SELECT SCHEMA_NAME.gw_fct_getprofilevalues($${"client":{},
 -- fid: 222
 
 Mains:
-- 3 types of nodes
+- surface_type	of nodes
 	- TOP: Normal case, dimensions provided and node has representation on surface
 	- BOTTOM: Node has not representation on surface (node_type WHERE isprofilesurface IS FALSE)
 	- VNODES: vnodes, to represent only terrain
-- 2 types of data
-	- nodes: REAL, INTERPOLATED, LINK
+- data_type of nodes and arcs
+	- nodes/vnodes: REAL, INTERPOLATED
 	- arcs: SLOPE-REAL, SLOPE-ESTIMATED
 	- REAL: Data is fullfilled on nodes (sys_top_elev, sys_elev, sys_ymax)
 	- INTERPOLATED: When data is missed in some intermediate node, values are interpolated. Vnodes are automatic disabled
@@ -140,7 +140,7 @@ DECLARE
 	v_cost_string text;
 	v_last_dist float;
 	v_last_nid integer;
-	v_last_datatype text;
+	v_last_surfacetype text;
 
 	v_disconnected integer[];
 
@@ -434,7 +434,7 @@ BEGIN
 			SELECT
 				CASE WHEN d.pred = a.node_1 THEN false ELSE true END AS reversed,
 				a.arc_id,
-				COALESCE(a.code, a.arc_id::text) AS code,
+				a.code,
 				a.node_1,
 				a.node_2,
 				a.arccat_id,
@@ -511,7 +511,7 @@ BEGIN
 			)
 			SELECT
 				n.node_id,
-				COALESCE(n.code, n.node_id::varchar),
+				n.code,
 				n.nodecat_id,
 				n.sys_top_elev AS top_elev,
 				%s AS ymax,
@@ -554,83 +554,84 @@ BEGIN
 				data_type,
 				surface_type,
 				top_elev,
-				ymax,
 				elev,
+				ymax,
 				arc_id,
 				arc_distance,
 				total_distance
 			)
 			SELECT
-				a.link_id,
-				'LINK' AS data_type,
+				a.feature_id AS node_id,
+				a.data_type,
 				'VNODE' AS surface_type,
-				COALESCE(
-					a.exit_topelev,
-					(a.top_elev1 - a.locate * (a.top_elev1 - a.top_elev2))::numeric(12,3)
-				) AS top_elev,
-				COALESCE(
-					a.exit_topelev,
-					(a.top_elev1 - a.locate * (a.top_elev1 - a.top_elev2))::numeric(12,3)
-				)
-				- COALESCE(
-					a.exit_elev,
-					(a.elev1 - a.locate * (a.elev1 - a.elev2))::numeric(12,3)
-				) AS ymax,
-				COALESCE(
-					a.exit_elev,
-					(a.elev1 - a.locate * (a.elev1 - a.elev2))::numeric(12,3)
-				) AS elev,
+				a.top_elev,
+				a.elev,
+				a.top_elev - a.elev AS ymax,
 				a.arc_id,
 				(a.length * a.locate)::numeric(12,3) AS arc_distance,
 				(a.total_length - a.length + a.length * a.locate)::numeric(12,3) AS total_distance
 			FROM (
 				SELECT
-					l.link_id,
-					l.exit_topelev,
-					l.exit_elev,
-					ST_LineLocatePoint(ta.the_geom, l.the_geom_endpoint) AS locate,
+					l.feature_id,
+					CASE WHEN l.exit_topelev IS NOT NULL AND l.exit_elev IS NOT NULL THEN 'REAL'
+					ELSE 'INTERPOLATED'
+					END AS data_type,
+					COALESCE(l.exit_topelev, ta.top_elev1 - p.locate * (ta.top_elev1 - ta.top_elev2))::numeric(12,3) AS top_elev,
+					COALESCE(l.exit_elev, ta.elev1 - p.locate * (ta.elev1 - ta.elev2))::numeric(12,3) AS elev,
+					p.locate,
 					ta.total_length,
 					ta.length,
-					ta.elev1,
-					ta.elev2,
-					ta.top_elev1,
-					ta.top_elev2,
 					ta.arc_id
 				FROM temp_link l
 				JOIN temp_anl_arc ta ON ta.arc_id = l.exit_id
+				JOIN LATERAL (
+					SELECT ST_LineLocatePoint(ta.the_geom, l.the_geom_endpoint) AS locate
+				) p ON TRUE
 				WHERE l.link_id = l.vnode_id
 			) a;
 
 			-- delete links overlaped with nodes using the user's parameter
 			-- initNode
-			SELECT node_id FROM temp_anl_node WHERE total_distance = 0 INTO v_last_nid;
-			SELECT data_type FROM temp_anl_node WHERE total_distance = 0 INTO v_last_datatype;
-			v_last_dist := 0;
+			SELECT node_id, surface_type, 0
+			INTO v_last_nid, v_last_surfacetype, v_last_dist
+			FROM temp_anl_node
+			WHERE total_distance = 0;
 
 			-- start with the second node_id from temp_anl_node
 			FOR object_rec IN
-				SELECT node_id, data_type, total_distance
+				SELECT node_id, surface_type, total_distance
 				FROM temp_anl_node
 				WHERE total_distance > 0
 				ORDER BY total_distance
 			LOOP
-				IF object_rec.data_type = 'LINK' THEN
+				IF object_rec.surface_type = 'VNODE' THEN
 					IF object_rec.total_distance < (v_last_dist + v_linksdistance) THEN
 						DELETE FROM temp_anl_node WHERE node_id = object_rec.node_id;
 					ELSE
 						v_last_nid := object_rec.node_id;
-						v_last_datatype:= object_rec.data_type;
+						v_last_surfacetype:= object_rec.surface_type;
 						v_last_dist := object_rec.total_distance;
 					END IF;
 				ELSE -- object_rec.node_id - NODE REAL
-					IF v_last_datatype = 'LINK' AND v_last_dist > (object_rec.total_distance - v_linksdistance) THEN
+					IF v_last_surfacetype = 'VNODE' AND v_last_dist > (object_rec.total_distance - v_linksdistance) THEN
 						DELETE FROM temp_anl_node WHERE node_id = v_last_nid;
 					END IF;
 					v_last_nid := object_rec.node_id;
-					v_last_datatype:= object_rec.data_type;
+					v_last_surfacetype:= object_rec.surface_type;
 					v_last_dist := object_rec.total_distance;
 				END IF;
 			END LOOP;
+
+			-- UPDATE code FOR nodes with connec/gully code values
+			UPDATE temp_anl_node n SET code = c.code
+			FROM connec c
+			WHERE c.connec_id = n.node_id;
+
+			IF v_project_type = 'UD' THEN
+				UPDATE temp_anl_node n SET code = g.code
+				FROM gully g
+				WHERE g.gully_id = n.node_id;
+			END IF;
 
 		ELSIF v_linksdistance > 0 AND v_count > 0 THEN
 			v_level = 3;
@@ -657,22 +658,22 @@ BEGIN
 		$sql$, v_textnode);
 
 		-- delete keys that are always set from profile table
-		UPDATE temp_anl_node SET descript = gw_fct_json_object_delete_keys(descript::json, 'node_id', 'code', 'sys_top_elev', 'sys_ymax', 'sys_elev', 'total_distance')::text;
+		UPDATE temp_anl_node SET descript = gw_fct_json_object_delete_keys(descript::json, 'node_id', 'code', 'top_elev', 'ymax', 'elev', 'total_distance')::text;
 
 		-- append mandatory values from profile table
 		UPDATE temp_anl_node SET descript =
 			CASE WHEN descript IS NULL OR descript = '{}' THEN '{' ELSE left(descript, -1) || ', ' END
 			|| substr(json_build_object(
 				'code', code,
-				'sys_top_elev', COALESCE(to_json(top_elev::float8), to_json('None'::text)),
-				'sys_ymax', COALESCE(to_json(ymax::float8), to_json('None'::text)),
-				'sys_elev', COALESCE(to_json(elev::float8), to_json('None'::text)),
+				'top_elev', COALESCE(to_json(top_elev::float8), to_json('None'::text)),
+				'ymax', COALESCE(to_json(ymax::float8), to_json('None'::text)),
+				'elev', COALESCE(to_json(elev::float8), to_json('None'::text)),
 				'total_distance', total_distance
 			)::text, 2);
 
 		-- update node table setting default values
 		UPDATE temp_anl_arc SET cat_geom1 = v_arc_geom1 WHERE cat_geom1 IS NULL ;
-		UPDATE temp_anl_node SET cat_geom1 = v_node_geom1 WHERE cat_geom1 IS NULL AND data_type IS DISTINCT FROM 'LINK';
+		UPDATE temp_anl_node SET cat_geom1 = v_node_geom1 WHERE cat_geom1 IS NULL AND surface_type IS DISTINCT FROM 'VNODE';
 
 		-- update node table when node has not values and need to be interpolated
 		SELECT
@@ -919,7 +920,7 @@ BEGIN
 		UNION ALL
 		SELECT DISTINCT l.link_id AS feature_id, l.linkcat_id AS featurecat_id, n.data_type, NULLIF(n.descript, '') as descript, l.expl_id, l.the_geom, 'LINK' as feature_type
 		FROM temp_anl_node n
-		JOIN temp_link tl ON tl.vnode_id = n.node_id
+		JOIN temp_link tl ON tl.feature_id = n.node_id
 		JOIN link l ON l.link_id = tl.link_id) row) features;
 
 	v_result_line = v_result;
@@ -937,8 +938,7 @@ BEGIN
 				g.the_geom,
 				'GULLY' AS feature_type
 			FROM temp_anl_node n
-			JOIN temp_link l ON l.vnode_id = n.node_id
-			JOIN gully g ON g.gully_id = l.feature_id
+			JOIN gully g ON g.gully_id = n.node_id
 		$aux$;
 	ELSE
 		v_querytext := '';
@@ -981,8 +981,7 @@ BEGIN
 					c.the_geom,
 					'CONNEC' AS feature_type
 				FROM temp_anl_node n
-				JOIN temp_link l ON l.vnode_id = n.node_id
-				JOIN connec c ON c.connec_id = l.feature_id
+				JOIN connec c ON c.connec_id = n.node_id
 				%s
 			) row
 		) features;
