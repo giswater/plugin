@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Fixed
 
+- EPA selector loads result layers by `sys_table` context, so UD compare layers are not added when compare is empty.
 - Info on a generic element follows the GenElement layer (`ve_man_genelem`). `config_info_layer` only had `ve_element` (hidden since 4.17.7) and `ve_man_frelem`, so a click on GenElement returned "No feature found".
 
 ## [4.17.8] - 2026-11-24
@@ -59,7 +60,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- EPA selector loads result layers by `sys_table` context, so UD compare layers are not added when compare is empty.
 - Mincut postnumber autocomplete no longer fails when the street name contains an apostrophe.
 - Go2EPA result name field allows up to 50 characters to match `rpt_cat_result.result_id`.
 - go2epa Close button (`btn_close`) gets `widgetfunction` `closeDlg` for web / dynamic clients.
