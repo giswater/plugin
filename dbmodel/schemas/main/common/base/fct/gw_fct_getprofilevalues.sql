@@ -271,6 +271,7 @@ BEGIN
 		code text,
 		sys_type text,
 		nodecat_id text,
+		surface_type text,
 		top_elev numeric(12,3),
 		ymax numeric(12,3),
 		elev numeric(12,3),
@@ -481,12 +482,12 @@ BEGIN
 
 		-- insert nodes-node on temp_anl_node table
 		IF v_project_type = 'UD' THEN
-			v_ymax := 'COALESCE(n.custom_top_elev, n.top_elev) - COALESCE(n.custom_elev, n.elev)';
-			v_node_elev := 'COALESCE(n.custom_elev, n.elev) ';
+			v_ymax := 'n.sys_ymax';
+			v_node_elev := 'n.sys_elev';
 
 		ELSIF v_project_type = 'WS' THEN
 			v_ymax := 'n.depth';
-			v_node_elev := 'COALESCE(n.custom_top_elev, n.top_elev) - n.depth';
+			v_node_elev := 'n.sys_top_elev - n.depth';
 
 		END IF;
 
@@ -509,9 +510,9 @@ BEGIN
 			SELECT
 				n.node_id,
 				COALESCE(n.code, n.node_id::varchar),
-				cat_feature.feature_class,
+				n.sys_type,
 				n.nodecat_id,
-				COALESCE(n.custom_top_elev, n.top_elev) AS top_elev,
+				n.sys_top_elev AS top_elev,
 				%s AS ymax,
 				%s AS elev,
 				n.arc_id,
@@ -520,16 +521,20 @@ BEGIN
 				n.expl_id,
 				n.the_geom
 			FROM temp_pgr_dijkstra d
-			JOIN node n ON d.node = n.node_id
-			JOIN vf_node vfn ON vfn.node_id = n.node_id
-			JOIN cat_node ON cat_node.id::text = n.nodecat_id::text
-     		JOIN cat_feature ON cat_feature.id::text = cat_node.node_type::text
+			JOIN ve_node n ON d.node = n.node_id
 			WHERE d.edge <> -1
 			ORDER BY d.seq;
 		$sql$,
 			v_ymax,
 			v_node_elev
 		);
+
+		-- update surface type
+		UPDATE temp_anl_node t
+		SET surface_type = CASE WHEN cfn.isprofilesurface IS FALSE THEN 'BOTTOM' ELSE 'TOP' END
+		FROM cat_node cn
+		JOIN cat_feature_node cfn ON cn.node_type = cfn.id
+		WHERE cn.id = t.nodecat_id;
 
 		-- looking for null values (in case of exists links graph will be disabled as below)
 		SELECT count(*) INTO v_count FROM temp_anl_node WHERE top_elev IS NULL OR elev IS NULL;
@@ -743,7 +748,7 @@ BEGIN
 				WHERE node_id = v_nid[i];
 			END IF;
 
-			UPDATE 	temp_anl_node SET nodecat_id = 'VNODE' WHERE node_id = v_nid[i] AND nodecat_id IS NULL;
+			UPDATE 	temp_anl_node SET surface_type = 'VNODE' WHERE node_id = v_nid[i] AND surface_type IS NULL;
 		END LOOP;
 
 		-- update node table those ymax nulls
@@ -751,11 +756,6 @@ BEGIN
 			descript = gw_fct_json_object_set_key(descript::json, 'ymax', 'None'::text)::text,
 			ymax = top_elev - elev
 		WHERE ymax IS NULL;
-
-		-- update node catalog
-		UPDATE temp_anl_node SET nodecat_id = 'BOTTOM' FROM cat_feature_node n JOIN cat_feature cf ON cf.id = n.id WHERE cf.feature_class = sys_type
-		AND isprofilesurface IS FALSE AND nodecat_id !='VNODE';
-		UPDATE temp_anl_node SET nodecat_id = 'TOP' WHERE nodecat_id NOT IN ('BOTTOM', 'VNODE') ;
 
 		-- update node type
 		UPDATE temp_anl_node SET sys_type = 'REAL' WHERE sys_type NOT IN ('LINK') ;
@@ -915,10 +915,10 @@ BEGIN
 
 		SELECT array_to_json(array_agg(row_to_json(row))) INTO v_node
 		FROM (
-			SELECT DISTINCT node_id, nodecat_id AS surface_type, descript, sys_type AS data_type,
+			SELECT DISTINCT node_id, surface_type, descript, sys_type AS data_type,
 				cat_geom1, top_elev, elev, ymax, total_distance
 			FROM temp_anl_node
-			WHERE nodecat_id != 'VNODE'
+			WHERE surface_type != 'VNODE'
 			ORDER BY total_distance
 		) row;
 
@@ -932,7 +932,7 @@ BEGIN
 				LEAD(total_distance) OVER w - total_distance AS delta_x,
 				total_distance AS total_x,
 				descript AS label_n1,
-				nodecat_id AS surface_type
+				surface_type
 			FROM temp_anl_node
 			WINDOW w AS (ORDER BY total_distance, id)
 			ORDER BY total_distance, id
@@ -954,13 +954,12 @@ BEGIN
 	'properties', to_jsonb(row) - 'the_geom'
 	) AS feature
 	FROM (
-		SELECT DISTINCT arc_id, arccat_id, NULLIF(descript, '') as descript, expl_id, the_geom, 'ARC' as feature_type
+		SELECT DISTINCT arc_id  AS feature_id, arccat_id AS featurecat_id, NULLIF(descript, '') as descript, expl_id, the_geom, 'ARC' as feature_type
 		FROM  temp_anl_arc
 		UNION ALL
-		SELECT DISTINCT l.link_id, l.linkcat_id, NULLIF(l.descript, '') as descript, l.expl_id, l.the_geom, 'LINK' as feature_type
+		SELECT DISTINCT l.link_id AS feature_id, l.linkcat_id AS featurecat_id, NULLIF(n.descript, '') as descript, l.expl_id, l.the_geom, 'LINK' as feature_type
 		FROM temp_anl_node n
 		JOIN link l ON n.node_id = l.link_id) row) features;
-
 
 	v_result_line = v_result;
 
@@ -968,9 +967,10 @@ BEGIN
 		v_querytext := $aux$
 			UNION ALL
 			SELECT DISTINCT
-				g.gully_id,
-				g.gullycat_id,
-				NULLIF(g.descript, '') AS descript,
+				g.gully_id AS feature_id,
+				g.gullycat_id AS featurecat_id,
+				n.surface_type,
+				NULLIF(n.descript, '') AS descript,
 				g.expl_id,
 				g.the_geom,
 				'GULLY' AS feature_type
@@ -998,19 +998,21 @@ BEGIN
 				) AS feature
 			FROM (
 				SELECT DISTINCT
-					node_id,
-					nodecat_id,
+					node_id AS feature_id,
+					nodecat_id AS featurecat_id,
+					surface_type,
 					NULLIF(descript, '') AS descript,
 					expl_id,
 					the_geom,
 					'NODE' AS feature_type
 				FROM temp_anl_node
-				WHERE nodecat_id != 'VNODE'
+				WHERE surface_type != 'VNODE'
 				UNION ALL
 				SELECT DISTINCT
-					c.connec_id,
-					c.conneccat_id,
-					NULLIF(c.descript, '') AS descript,
+					c.connec_id AS feature_id,
+					c.conneccat_id AS featurecat_id,
+					n.surface_type,
+					NULLIF(n.descript, '') AS descript,
 					c.expl_id,
 					c.the_geom,
 					'CONNEC' AS feature_type
