@@ -10,7 +10,6 @@ import os
 import re
 import subprocess
 import psycopg2
-import json
 
 from qgis.PyQt.QtCore import pyqtSignal
 from qgis.core import QgsProject
