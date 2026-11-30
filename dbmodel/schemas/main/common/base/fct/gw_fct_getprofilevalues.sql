@@ -477,7 +477,8 @@ BEGIN
 			y1 = y2,               y2 = y1,
 			elev1 = elev2,         elev2 = elev1,
 			top_elev1 = top_elev2, top_elev2 = top_elev1,
-			slope = -slope
+			slope = -slope,
+			the_geom = ST_Reverse(the_geom)
 		WHERE reversed;
 
 		-- insert nodes-node on temp_anl_node table
@@ -582,11 +583,7 @@ BEGIN
 					l.link_id,
 					l.exit_topelev,
 					l.exit_elev,
-					CASE
-						WHEN ta.reversed = FALSE
-						THEN ST_LineLocatePoint(ta.the_geom, l.the_geom_endpoint)
-						ELSE 1 - ST_LineLocatePoint(ta.the_geom, l.the_geom_endpoint)
-					END::numeric(12,3) AS locate,
+					ST_LineLocatePoint(ta.the_geom, l.the_geom_endpoint) AS locate,
 					ta.total_length,
 					ta.length,
 					ta.elev1,
@@ -959,7 +956,8 @@ BEGIN
 		UNION ALL
 		SELECT DISTINCT l.link_id AS feature_id, l.linkcat_id AS featurecat_id, NULLIF(n.descript, '') as descript, l.expl_id, l.the_geom, 'LINK' as feature_type
 		FROM temp_anl_node n
-		JOIN link l ON n.node_id = l.link_id) row) features;
+		JOIN temp_link tl ON tl.vnode_id = n.node_id
+		JOIN link l ON l.link_id = tl.link_id) row) features;
 
 	v_result_line = v_result;
 
@@ -975,7 +973,7 @@ BEGIN
 				g.the_geom,
 				'GULLY' AS feature_type
 			FROM temp_anl_node n
-			JOIN temp_link l ON n.node_id = l.link_id
+			JOIN temp_link l ON l.vnode_id = n.node_id
 			JOIN gully g ON g.gully_id = l.feature_id
 		$aux$;
 	ELSE
@@ -1017,7 +1015,7 @@ BEGIN
 					c.the_geom,
 					'CONNEC' AS feature_type
 				FROM temp_anl_node n
-				JOIN temp_link l ON n.node_id = l.link_id
+				JOIN temp_link l ON l.vnode_id = n.node_id
 				JOIN connec c ON c.connec_id = l.feature_id
 				%s
 			) row
