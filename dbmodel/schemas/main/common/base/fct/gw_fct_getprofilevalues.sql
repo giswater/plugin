@@ -271,9 +271,9 @@ BEGIN
 		id serial PRIMARY KEY,
 		node_id integer,
 		code text,
+		surface_type text,
 		data_type text,
 		nodecat_id text,
-		surface_type text,
 		top_elev numeric(12,3),
 		ymax numeric(12,3),
 		elev numeric(12,3),
@@ -623,12 +623,12 @@ BEGIN
 			END LOOP;
 
 			-- UPDATE code FOR nodes with connec/gully code values
-			UPDATE temp_anl_node n SET code = c.code
+			UPDATE temp_anl_node n SET code = c.code, nodecat_id = c.conneccat_id
 			FROM connec c
 			WHERE c.connec_id = n.node_id;
 
 			IF v_project_type = 'UD' THEN
-				UPDATE temp_anl_node n SET code = g.code
+				UPDATE temp_anl_node n SET code = g.code, nodecat_id = g.gullycat_id
 				FROM gully g
 				WHERE g.gully_id = n.node_id;
 			END IF;
@@ -918,7 +918,7 @@ BEGIN
 		SELECT DISTINCT arc_id  AS feature_id, arccat_id AS featurecat_id, data_type, NULLIF(descript, '') as descript, expl_id, the_geom, 'ARC' as feature_type
 		FROM  temp_anl_arc
 		UNION ALL
-		SELECT DISTINCT l.link_id AS feature_id, l.linkcat_id AS featurecat_id, n.data_type, NULLIF(n.descript, '') as descript, l.expl_id, l.the_geom, 'LINK' as feature_type
+		SELECT DISTINCT l.link_id AS feature_id, l.linkcat_id AS featurecat_id, n.data_type, '' as descript, l.expl_id, l.the_geom, 'LINK' as feature_type
 		FROM temp_anl_node n
 		JOIN temp_link tl ON tl.feature_id = n.node_id
 		JOIN link l ON l.link_id = tl.link_id) row) features;
