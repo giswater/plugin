@@ -12,12 +12,18 @@ from ...libs import tools_db
 
 
 class GwPubliLinkTask(GwTask):
-    """Seed one source schema into publi and publish its tables."""
+    """Seed one source schema into publi and publish its tables.
 
-    def __init__(self, description, source_schema, prefix):
+    seed_only fills config_publi_table and stops, so the dialog can show the list.
+    targets limits the sync to those target_name values and skips the seed.
+    """
+
+    def __init__(self, description, source_schema, prefix, targets=None, seed_only=False):
         super().__init__(description)
         self.source_schema = source_schema
         self.prefix = prefix
+        self.targets = targets
+        self.seed_only = seed_only
         self.seed_result = None
         self.sync_result = None
         self.error = None
@@ -25,48 +31,69 @@ class GwPubliLinkTask(GwTask):
     def run(self):
         super().run()
         try:
-            self.seed_result = tools_gw.execute_procedure(
-                "gw_fct_publi_seed_config",
-                {"data": {"sourceSchema": self.source_schema, "prefix": self.prefix}},
-                schema_name="publi",
-                commit=True,
-                aux_conn=self.aux_conn,
-                is_thread=True,
-                show_exception=False,
-            )
-            if not self._accepted(self.seed_result):
-                self.error = self._error_text(self.seed_result) or "Seed failed"
-                return False
-            self.setProgress(8)
-            if not self._ensure_sync_identity():
-                return False
-            targets = self._target_names()
-            ok = 0
-            failed = 0
-            total = len(targets) or 1
-            for index, target in enumerate(targets or [None]):
-                if self.isCanceled():
-                    self.error = "Cancelled"
+            if self.targets is None:
+                if not self._seed():
                     return False
-                result = self._sync_one(target, reset=index == 0)
-                if not self._accepted(result):
-                    self.sync_result = result
-                    self.error = self._error_text(result) or "Sync failed"
-                    return False
-                data = ((result or {}).get("body") or {}).get("data") or {}
-                ok += int(data.get("ok") or 0)
-                failed += int(data.get("failed") or 0)
-                self.setProgress(8 + int(92 * (index + 1) / total))
-            self.sync_result = {
-                "status": "Accepted",
-                "body": {"data": {"ok": ok, "failed": failed}},
-            }
-            self.setProgress(100)
-            return True
+                if self.seed_only:
+                    self.setProgress(100)
+                    return True
+                targets = self._target_names()
+            else:
+                targets = list(self.targets)
+            return self._sync_targets(targets)
         except Exception as exc:
             self.exception = exc
             self.error = str(exc)
             return False
+
+    def _seed(self):
+        self.seed_result = tools_gw.execute_procedure(
+            "gw_fct_publi_seed_config",
+            {"data": {"sourceSchema": self.source_schema, "prefix": self.prefix}},
+            schema_name="publi",
+            commit=True,
+            aux_conn=self.aux_conn,
+            is_thread=True,
+            show_exception=False,
+        )
+        if not self._accepted(self.seed_result):
+            self.error = self._error_text(self.seed_result) or "Seed failed"
+            return False
+        self.setProgress(8)
+        return True
+
+    def _sync_targets(self, targets):
+        if not targets:
+            self.sync_result = {
+                "status": "Accepted",
+                "body": {"data": {"ok": 0, "failed": 0}},
+            }
+            self.setProgress(100)
+            return True
+        if not self._ensure_sync_identity():
+            return False
+        ok = 0
+        failed = 0
+        total = len(targets)
+        for index, target in enumerate(targets):
+            if self.isCanceled():
+                self.error = "Cancelled"
+                return False
+            result = self._sync_one(target, reset=index == 0)
+            if not self._accepted(result):
+                self.sync_result = result
+                self.error = self._error_text(result) or "Sync failed"
+                return False
+            data = ((result or {}).get("body") or {}).get("data") or {}
+            ok += int(data.get("ok") or 0)
+            failed += int(data.get("failed") or 0)
+            self.setProgress(8 + int(92 * (index + 1) / total))
+        self.sync_result = {
+            "status": "Accepted",
+            "body": {"data": {"ok": ok, "failed": failed}},
+        }
+        self.setProgress(100)
+        return True
 
     def _target_names(self):
         rows = tools_db.get_rows(

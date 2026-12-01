@@ -43,6 +43,7 @@ from .import_osm import GwImportOsm
 from ...libs import lib_vars, tools_qt, tools_qgis, tools_log, tools_db, tools_os
 from ..ui.docker import GwDocker
 from ..threads.publi_link_task import GwPubliLinkTask
+from .publi_tables_dlg import GwPubliTablesDialog, fill_unlisted_relations
 from ..threads.schema_builder_task import GwSchemaBuilderTask, load_kind_manifest
 from ..threads.multilang_schema_task import GwMultilangSchemaTask
 from ..threads.project_schema_copy import GwCopySchemaTask
@@ -556,20 +557,77 @@ class GwAdminButton:
         )
 
     def _integrate_publi_schema(self, parent_schema: str, parent_type: str) -> None:
-        """Publish one schema into publi. Tables are named <schema>_<table>, so any number of schemas can be linked."""
-        kind = (parent_type or "").upper()
-        msg = "Publish {0} ({1}) into publi?"
-        msg_params = (kind, parent_schema)
-        title = "Integrate publi"
-        if not tools_qt.show_question(msg, title, msg_params=msg_params):
-            return
+        """Seed one schema, then let the user pick which tables are published."""
         prefix = self._publi_link_prefix(parent_schema)
         if not prefix:
             msg = "publi.config_publi_table is missing. Update the publi schema first."
             tools_qt.show_info_box(msg)
             return
-        description = "Link {0} to publi"
-        task = GwPubliLinkTask(tools_qt.tr(description, list_params=(parent_schema,)), parent_schema, prefix)
+        description = "Read tables of {0}"
+        task = GwPubliLinkTask(
+            tools_qt.tr(description, list_params=(parent_schema,)),
+            parent_schema,
+            prefix,
+            seed_only=True,
+        )
+        dlg = getattr(self, "_manage_schemas_dlg", None)
+        if dlg is not None:
+            dlg._set_publi_busy(True)
+            task.progressChanged.connect(dlg._on_publi_progress)
+        task.taskCompleted.connect(partial(self._on_publi_seeded, task, parent_schema, prefix))
+        task.taskTerminated.connect(partial(self._on_publi_link_failed, task, parent_schema))
+        QgsApplication.taskManager().addTask(task)
+
+    def _on_publi_seeded(self, task, parent_schema, prefix, *_args) -> None:
+        self._publi_progress_done()
+        try:
+            rows = tools_db.get_rows(
+                "SELECT id, object_type, source_relation, target_name, active "
+                "FROM publi.config_publi_table "
+                "WHERE source_schema = %s "
+                "ORDER BY orderby NULLS LAST, id",
+                params=(parent_schema,),
+                log_info=False,
+                commit=False,
+            )
+            if not rows:
+                fill_unlisted_relations(parent_schema)
+                rows = tools_db.get_rows(
+                    "SELECT id, object_type, source_relation, target_name, active "
+                    "FROM publi.config_publi_table "
+                    "WHERE source_schema = %s "
+                    "ORDER BY orderby NULLS LAST, id",
+                    params=(parent_schema,),
+                    log_info=False,
+                    commit=False,
+                )
+            if not rows:
+                msg = "No tables to publish for {0}."
+                tools_qt.show_info_box(msg, msg_params=(parent_schema,))
+                return
+            picker = GwPubliTablesDialog(parent_schema, rows)
+            picker.dlg.accepted.connect(partial(self._on_publi_tables_accepted, picker, parent_schema, prefix))
+            self._publi_tables_dlg = picker
+            picker.open(getattr(self, "_manage_schemas_dlg", None))
+        except Exception as exc:
+            msg = "Could not open the publi table list: {0}"
+            tools_qt.show_info_box(msg, "Error", msg_params=(exc,))
+
+    def _on_publi_tables_accepted(self, picker, parent_schema, prefix) -> None:
+        checked_ids, targets = picker.checked()
+        if not self._set_publi_active(parent_schema, checked_ids):
+            return
+        if not targets:
+            msg = "No tables selected. Existing publi tables are left as they are and will not be refreshed."
+            tools_qt.show_info_box(msg)
+            return
+        description = "Publish {0} into publi"
+        task = GwPubliLinkTask(
+            tools_qt.tr(description, list_params=(parent_schema,)),
+            parent_schema,
+            prefix,
+            targets=targets,
+        )
         dlg = getattr(self, "_manage_schemas_dlg", None)
         if dlg is not None:
             dlg._set_publi_busy(True)
@@ -577,6 +635,15 @@ class GwAdminButton:
         task.taskCompleted.connect(partial(self._on_publi_linked, task, parent_schema))
         task.taskTerminated.connect(partial(self._on_publi_link_failed, task, parent_schema))
         QgsApplication.taskManager().addTask(task)
+
+    def _set_publi_active(self, source_schema, checked_ids) -> bool:
+        sql = tools_db._get_sql(
+            "UPDATE publi.config_publi_table "
+            "SET active = id = ANY(%s::int[]) "
+            "WHERE source_schema = %s",
+            params=(list(checked_ids), source_schema),
+        )
+        return tools_db.execute_sql(sql, commit=True)
 
     def _publi_link_prefix(self, source_schema: str) -> str:
         """Schema name. Published tables are <schema>_<table>, so two schemas of the same type do not collide."""
