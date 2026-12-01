@@ -91,11 +91,6 @@ DECLARE
 	v_linksdistance float;
 	v_arc_geom1 float;
 	v_node_geom1 float;
-	i integer = 0;
-	v_dist numeric[];
-	v_telev numeric[];
-	v_elev numeric[];
-	v_nid integer[];
 	v_elevation float;
 	v_distance float;
 	v_compheight float;
@@ -676,54 +671,49 @@ BEGIN
 		UPDATE temp_anl_node SET cat_geom1 = v_node_geom1 WHERE cat_geom1 IS NULL AND surface_type IS DISTINCT FROM 'VNODE';
 
 		-- update node table when node has not values and need to be interpolated
-		SELECT
-			array_agg(total_distance ORDER BY total_distance, id),
-			array_agg(top_elev ORDER BY total_distance, id),
-			array_agg(elev ORDER BY total_distance, id),
-			array_agg(node_id ORDER BY total_distance, id)
-		INTO v_dist, v_telev, v_elev, v_nid
-		FROM temp_anl_node;
+		-- (neighbours at positions -1/-2 and +1/+2, ordered by total_distance)
+		WITH v AS (
+			SELECT
+				id,
+				total_distance AS dist,
+				LAG(total_distance, 1)  OVER w AS dist_p1,
+				LAG(total_distance, 2)  OVER w AS dist_p2,
+				LEAD(total_distance, 1) OVER w AS dist_n1,
+				LEAD(total_distance, 2) OVER w AS dist_n2,
+				LAG(top_elev, 1)  OVER w AS telev_p1,
+				LAG(top_elev, 2)  OVER w AS telev_p2,
+				LEAD(top_elev, 1) OVER w AS telev_n1,
+				LEAD(top_elev, 2) OVER w AS telev_n2,
+				LAG(elev, 1)  OVER w AS elev_p1,
+				LAG(elev, 2)  OVER w AS elev_p2,
+				LEAD(elev, 1) OVER w AS elev_n1,
+				LEAD(elev, 2) OVER w AS elev_n2
+			FROM temp_anl_node
+			WINDOW w AS (ORDER BY total_distance, id)
+		)
+		UPDATE temp_anl_node n SET
+			top_elev = COALESCE(n.top_elev, (CASE
+				WHEN v.telev_n1 IS NOT NULL AND v.telev_p1 IS NOT NULL THEN v.telev_p1 + (v.dist - v.dist_p1) * (v.telev_n1 - v.telev_p1) / (v.dist_n1 - v.dist_p1)
+				WHEN v.telev_n1 IS NOT NULL AND v.telev_p2 IS NOT NULL THEN v.telev_p2 + (v.dist - v.dist_p2) * (v.telev_n1 - v.telev_p2) / (v.dist_n1 - v.dist_p2)
+				WHEN v.telev_n2 IS NOT NULL AND v.telev_p1 IS NOT NULL THEN v.telev_p1 + (v.dist - v.dist_p1) * (v.telev_n2 - v.telev_p1) / (v.dist_n2 - v.dist_p1)
+				WHEN v.telev_n2 IS NOT NULL AND v.telev_p2 IS NOT NULL THEN v.telev_p2 + (v.dist - v.dist_p2) * (v.telev_n2 - v.telev_p2) / (v.dist_n2 - v.dist_p2)
+			END)::numeric(12,3)),
+			elev = COALESCE(n.elev, (CASE
+				WHEN v.elev_n1 IS NOT NULL AND v.elev_p1 IS NOT NULL THEN v.elev_p1 + (v.dist - v.dist_p1) * (v.elev_n1 - v.elev_p1) / (v.dist_n1 - v.dist_p1)
+				WHEN v.elev_n1 IS NOT NULL AND v.elev_p2 IS NOT NULL THEN v.elev_p2 + (v.dist - v.dist_p2) * (v.elev_n1 - v.elev_p2) / (v.dist_n1 - v.dist_p2)
+				WHEN v.elev_n2 IS NOT NULL AND v.elev_p1 IS NOT NULL THEN v.elev_p1 + (v.dist - v.dist_p1) * (v.elev_n2 - v.elev_p1) / (v.dist_n2 - v.dist_p1)
+				WHEN v.elev_n2 IS NOT NULL AND v.elev_p2 IS NOT NULL THEN v.elev_p2 + (v.dist - v.dist_p2) * (v.elev_n2 - v.elev_p2) / (v.dist_n2 - v.dist_p2)
+			END)::numeric(12,3))
+		FROM v
+		WHERE v.id = n.id
+		AND (n.top_elev IS NULL OR n.elev IS NULL);
 
-		i = 0;
-		LOOP
-			i = i+1;
-			EXIT WHEN v_nid[i] IS NULL;
-
-			--topelev values
-			IF v_telev[i] IS NULL THEN
-				IF v_telev[i+1] IS NOT NULL AND v_telev[i-1] IS NOT NULL THEN
-					UPDATE temp_anl_node SET top_elev = (v_telev[i-1] + ((v_dist[i]-v_dist[i-1])*(v_telev[i+1]-v_telev[i-1])/(v_dist[i+1]-v_dist[i-1])))::numeric(12,3) WHERE node_id = v_nid[i];
-				ELSIF v_telev[i+1] IS NOT NULL AND v_telev[i-2] IS NOT NULL THEN
-					UPDATE temp_anl_node SET top_elev = (v_telev[i-2] + ((v_dist[i]-v_dist[i-2])*(v_telev[i+1]-v_telev[i-2])/(v_dist[i+1]-v_dist[i-2])))::numeric(12,3) WHERE node_id = v_nid[i];
-				ELSIF v_telev[i+2] IS NOT NULL AND v_telev[i-1] IS NOT NULL THEN
-					UPDATE temp_anl_node SET top_elev = (v_telev[i-1] + ((v_dist[i]-v_dist[i-1])*(v_telev[i+2]-v_telev[i-1])/(v_dist[i+2]-v_dist[i-1])))::numeric(12,3) WHERE node_id = v_nid[i];
-				ELSIF v_telev[i+2] IS NOT NULL AND v_telev[i-2] IS NOT NULL THEN
-					UPDATE temp_anl_node SET top_elev = (v_telev[i-2] + ((v_dist[i]-v_dist[i-2])*(v_telev[i+2]-v_telev[i-2])/(v_dist[i+2]-v_dist[i-2])))::numeric(12,3) WHERE node_id = v_nid[i];
-				ELSE
-					v_level  = 2;
-					v_message = 'Interpolation tool it is designed to interpolate with data missed maximun at two consecutives nodes. Please check your data!';
-					v_status = 'Failed';
-				END IF;
-			END IF;
-
-			--elev values
-			IF v_elev[i] IS NULL THEN
-				IF v_elev[i+1] IS NOT NULL AND v_elev[i-1] IS NOT NULL THEN
-					UPDATE temp_anl_node SET elev = (v_elev[i-1]+ ((v_dist[i]-v_dist[i-1])*(v_elev[i+1]-v_elev[i-1])/(v_dist[i+1]-v_dist[i-1])))::numeric(12,3) WHERE node_id = v_nid[i];
-				ELSIF v_elev[i+1] IS NOT NULL AND v_elev[i-2] IS NOT NULL THEN
-					UPDATE temp_anl_node SET elev = (v_elev[i-2]+ ((v_dist[i]-v_dist[i-2])*(v_elev[i+1]-v_elev[i-2])/(v_dist[i+1]-v_dist[i-2])))::numeric(12,3) WHERE node_id = v_nid[i];
-				ELSIF v_elev[i+2] IS NOT NULL AND v_elev[i-1] IS NOT NULL THEN
-					UPDATE temp_anl_node SET elev = (v_elev[i-1]+ ((v_dist[i]-v_dist[i-1])*(v_elev[i+2]-v_elev[i-1])/(v_dist[i+2]-v_dist[i-1])))::numeric(12,3) WHERE node_id = v_nid[i];
-				ELSIF v_elev[i+2] IS NOT NULL AND v_elev[i-2] IS NOT NULL THEN
-					UPDATE temp_anl_node SET elev = (v_elev[i-2]+ ((v_dist[i]-v_dist[i-2])*(v_elev[i+2]-v_elev[i-2])/(v_dist[i+2]-v_dist[i-2])))::numeric(12,3) WHERE node_id = v_nid[i];
-				ELSE
-					v_level  = 2;
-					v_message = 'Interpolation tool it is designed to interpolate with data missed maximun at two consecutives nodes. Please check your data!';
-					v_status = 'Failed';
-				END IF;
-			END IF;
-
-		END LOOP;
+		-- values that could not be interpolated (more than two consecutive missing)
+		IF EXISTS (SELECT 1 FROM temp_anl_node WHERE top_elev IS NULL OR elev IS NULL) THEN
+			v_level = 2;
+			v_message = 'Interpolation tool it is designed to interpolate with data missed maximun at two consecutives nodes. Please check your data!';
+			v_status = 'Failed';
+		END IF;
 
 		-- update node table for those ymax nulls and data_type is null (interpolated nodes)
 		UPDATE temp_anl_node SET
