@@ -5,6 +5,92 @@ General Public License as published by the Free Software Foundation, either vers
 or (at your option) any later version.
 */
 
+CREATE OR REPLACE FUNCTION SCHEMA_NAME.gw_fct_multilang_user_lang(p_schema text)
+RETURNS text
+LANGUAGE plpgsql
+STABLE
+AS $func$
+/*
+Language code for one UI view.
+
+Schemas with config_param_user (WS/UD/CM) read multilang_language there.
+AM has no such table: walk parent_schemas / parentSchema / parent_schema on
+sys_version.addparam and use the first parent that has a value for current_user.
+NULL means "no translation" (JOIN matches nothing, COALESCE keeps the base text).
+Returns only the caller's own row.
+*/
+DECLARE
+    v_lang text;
+    v_parent text;
+BEGIN
+    IF p_schema IS NULL OR to_regnamespace(p_schema) IS NULL THEN
+        RETURN NULL;
+    END IF;
+
+    IF to_regclass(format('%I.config_param_user', p_schema)) IS NOT NULL THEN
+        EXECUTE format(
+            'SELECT lower(btrim(value))
+             FROM %I.config_param_user
+             WHERE parameter = ''multilang_language''
+               AND cur_user = current_user
+               AND lower(btrim(value)) IS NOT NULL
+               AND lower(btrim(value)) <> ''default''
+               AND length(lower(btrim(value))) = 5
+             LIMIT 1',
+            p_schema
+        ) INTO v_lang;
+        RETURN v_lang;
+    END IF;
+
+    IF to_regclass(format('%I.sys_version', p_schema)) IS NULL THEN
+        RETURN NULL;
+    END IF;
+
+    FOR v_parent IN EXECUTE format(
+        'SELECT btrim(parent_name)
+         FROM (
+             SELECT addparam
+             FROM %1$I.sys_version
+             ORDER BY id DESC
+             LIMIT 1
+         ) latest
+         CROSS JOIN LATERAL (
+             SELECT jsonb_array_elements_text(
+                 COALESCE(latest.addparam->''parent_schemas'', ''[]''::jsonb)
+             ) AS parent_name
+             UNION ALL
+             SELECT latest.addparam->>''parentSchema''
+             UNION ALL
+             SELECT latest.addparam->>''parent_schema''
+         ) parents
+         WHERE NULLIF(btrim(parent_name), '''') IS NOT NULL',
+        p_schema
+    )
+    LOOP
+        IF to_regclass(format('%I.config_param_user', v_parent)) IS NULL THEN
+            CONTINUE;
+        END IF;
+        EXECUTE format(
+            'SELECT lower(btrim(value))
+             FROM %I.config_param_user
+             WHERE parameter = ''multilang_language''
+               AND cur_user = current_user
+               AND lower(btrim(value)) IS NOT NULL
+               AND lower(btrim(value)) <> ''default''
+               AND length(lower(btrim(value))) = 5
+             LIMIT 1',
+            v_parent
+        ) INTO v_lang;
+        IF v_lang IS NOT NULL THEN
+            RETURN v_lang;
+        END IF;
+    END LOOP;
+
+    RETURN NULL;
+END;
+$func$;
+
+
 DROP FUNCTION IF EXISTS SCHEMA_NAME.gw_fct_admin_build_multilang_view_sql(text, text);
 CREATE OR REPLACE FUNCTION SCHEMA_NAME.gw_fct_admin_build_multilang_view_sql(
     p_schema_name text,
@@ -13,8 +99,9 @@ CREATE OR REPLACE FUNCTION SCHEMA_NAME.gw_fct_admin_build_multilang_view_sql(
 RETURNS text AS
 $BODY$
 /*
-Build and execute CREATE VIEW for one UI table in JOIN (multilang) mode.
+Build and execute CREATE OR REPLACE VIEW for one UI table in JOIN (multilang) mode.
 Column list is taken from the live base table so WS/UD/CM shape differences are respected.
+Replace in place so dependents of the view are preserved.
 */
 DECLARE
     v_cols text;
@@ -25,16 +112,27 @@ DECLARE
     v_join text;
     v_context text;
 BEGIN
-    v_lang_expr := format(
-        '(SELECT lower(btrim(cpu.value))
-          FROM %1$I.config_param_user cpu
-          WHERE cpu.parameter = ''multilang_language''
-            AND cpu.cur_user = current_user
-            AND lower(btrim(cpu.value)) IS NOT NULL
-            AND lower(btrim(cpu.value)) <> ''default''
-            AND length(lower(btrim(cpu.value))) = 5)',
-        p_schema_name
-    );
+    -- Inline subquery on schemas that own config_param_user (WS/UD/CM): one InitPlan,
+    -- and the view owner privilege covers the read. AM has no such table; ask the
+    -- helper, which follows sys_version.addparam to the parent network schema.
+    -- Scalar subquery keeps that call an InitPlan too.
+    IF to_regclass(format('%I.config_param_user', p_schema_name)) IS NOT NULL THEN
+        v_lang_expr := format(
+            '(SELECT lower(btrim(cpu.value))
+              FROM %1$I.config_param_user cpu
+              WHERE cpu.parameter = ''multilang_language''
+                AND cpu.cur_user = current_user
+                AND lower(btrim(cpu.value)) IS NOT NULL
+                AND lower(btrim(cpu.value)) <> ''default''
+                AND length(lower(btrim(cpu.value))) = 5)',
+            p_schema_name
+        );
+    ELSE
+        v_lang_expr := format(
+            '(SELECT SCHEMA_NAME.gw_fct_multilang_user_lang(%L))',
+            p_schema_name
+        );
+    END IF;
 
     v_pt_expr := format(
         '(SELECT lower(btrim(sv.project_type))
@@ -420,10 +518,8 @@ BEGIN
         RAISE EXCEPTION 'No columns found for %.%', p_schema_name, p_table;
     END IF;
 
-    EXECUTE format('DROP VIEW IF EXISTS %I.%I', p_schema_name, v_view);
-
     v_sql := format(
-        'CREATE VIEW %I.%I AS SELECT %s FROM %I.%I t %s',
+        'CREATE OR REPLACE VIEW %I.%I AS SELECT %s FROM %I.%I t %s',
         p_schema_name, v_view, v_cols, p_schema_name, p_table, v_join
     );
 
