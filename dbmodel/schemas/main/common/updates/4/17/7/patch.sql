@@ -92,3 +92,116 @@ WHERE NOT EXISTS (
     WHERE location_type = 'epa_toolbar' AND project_type = 'utils'
       AND objectname = 'v_ui_rpt_cat_result' AND columnname = 'parent_id'
 );
+
+-- go2epa Close button: widgetfunction for web / dynamic clients
+UPDATE config_form_fields
+SET widgetfunction = '{"functionName": "closeDlg"}'::json
+WHERE formname = 'generic'
+  AND formtype = 'go2epa'
+  AND columnname = 'btn_close'
+  AND tabname = 'tab_none';
+
+-- ve_element leaves Add Layers and the generated project.
+-- GenElement and FlowRegulator take its place: loaded, unchecked, same template as ve_element had.
+-- context is the numeric config_typevalue.id (since 4.5.0); FRELEMENT's id differs on ws and ud.
+UPDATE sys_table
+SET project_template = NULL,
+    context = (
+        SELECT id FROM config_typevalue
+        WHERE typevalue = 'sys_table_context'
+          AND idval = '["HIDDEN"]'
+        LIMIT 1
+    )
+WHERE id = 've_element';
+
+UPDATE sys_table
+SET project_template = '{"template": [1], "visibility": false, "levels_to_read": 2}'::jsonb,
+    context = (
+        SELECT id FROM config_typevalue
+        WHERE typevalue = 'sys_table_context'
+          AND idval = '["INVENTORY", "NETWORK", "ELEMENT"]'
+        LIMIT 1
+    )
+WHERE id IN ('ve_man_genelem', 've_man_frelem');
+
+-- epa_results (device 5): expose isvalidated and add Toggle validated toolbar action
+UPDATE config_form_list
+SET query_text = REPLACE(query_text, 'iscorporate::text', 'iscorporate::text, isvalidated::text')
+WHERE listname = 'epa_results'
+  AND device = 5
+  AND query_text ILIKE '%iscorporate::text%'
+  AND query_text NOT ILIKE '%isvalidated%';
+
+INSERT INTO config_form_tableview (location_type, project_type, objectname, columnname, columnindex, visible, width, alias, "style", addparam)
+SELECT
+	'epamanager_form', 'utils', 'epa_results', 'isvalidated',
+	(SELECT COALESCE(MAX(columnindex), 0) + 1 FROM config_form_tableview
+	 WHERE location_type = 'epamanager_form' AND project_type = 'utils' AND objectname = 'epa_results'),
+	true, NULL, 'Isvalidated', NULL, '{
+  "accessorKey": "isvalidated",
+  "header": "isvalidated",
+  "filterVariant": "text",
+  "enableSorting": true,
+  "enableColumnOrdering": true,
+  "enableColumnFilter": true,
+  "enableClickToCopy": false
+}'::json
+WHERE NOT EXISTS (
+	SELECT 1 FROM config_form_tableview
+	WHERE location_type = 'epamanager_form' AND project_type = 'utils'
+	  AND objectname = 'epa_results' AND columnname = 'isvalidated'
+);
+
+UPDATE config_form_list AS cfl
+SET addparam = jsonb_set(
+	cfl.addparam::jsonb,
+	'{renderTopToolbarCustomActions}',
+	(
+		SELECT COALESCE(jsonb_agg(elem ORDER BY ord), '[]'::jsonb)
+		FROM (
+			SELECT e AS elem, ord::numeric AS ord
+			FROM jsonb_array_elements(cfl.addparam::jsonb->'renderTopToolbarCustomActions')
+				WITH ORDINALITY AS t(e, ord)
+			UNION ALL
+			SELECT '{
+				"name": "btn_toggle_validated",
+				"widgetfunction": {
+					"functionName": "toggleValidated",
+					"params": {}
+				},
+				"color": "default",
+				"text": "Toggle validated",
+				"disableOnSelect": true,
+				"moreThanOneDisable": true
+			}'::jsonb,
+			COALESCE(
+				(
+					SELECT ord::numeric + 0.5
+					FROM jsonb_array_elements(cfl.addparam::jsonb->'renderTopToolbarCustomActions')
+						WITH ORDINALITY AS t(e, ord)
+					WHERE e->>'name' = 'btn_toggle_corporate'
+					LIMIT 1
+				),
+				(
+					SELECT ord::numeric - 0.5
+					FROM jsonb_array_elements(cfl.addparam::jsonb->'renderTopToolbarCustomActions')
+						WITH ORDINALITY AS t(e, ord)
+					WHERE e->>'name' = 'btn_delete'
+					LIMIT 1
+				),
+				999
+			)
+		) AS actions(elem, ord)
+	)
+)::json
+WHERE cfl.listname = 'epa_results'
+  AND cfl.device = 5
+  AND NOT (
+	COALESCE(cfl.addparam::jsonb->'renderTopToolbarCustomActions', '[]'::jsonb)
+	@> '[{"name": "btn_toggle_validated"}]'::jsonb
+  );
+
+-- Create Demand Dscenario from CRM: DATE_INTERVAL log message (#989)
+INSERT INTO sys_message (id, error_message, hint_message, log_level, show_user, project_type, "source", message_type)
+VALUES (4760, 'Copy from CRM date interval: %v_crm_name%', NULL, 1, true, 'utils', 'core', 'AUDIT')
+ON CONFLICT (id) DO NOTHING;

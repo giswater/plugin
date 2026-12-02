@@ -38,7 +38,7 @@ class GwLoadProject(QObject):
         self.plugin_toolbars = {}
         self.buttons_to_hide = []
         self.buttons = {}
-        self.is_role_cm_edit = False
+        self.is_role_addon_cm_edit = False
         self.manage_new_psector = None
         self.selected_psector_id: int | None = None
         self.gw_locator_filter = None
@@ -751,8 +751,10 @@ class GwLoadProject(QObject):
     def _show_psector_menu(self, global_pos):
         """Composes and shows the psector context menu at the given global position."""
         menu = QMenu(self.cmb_psector)
-        act_zoom = QAction("Zoom to psector", self.cmb_psector)
-        act_open = QAction("Open psector", self.cmb_psector)
+        title = "Zoom to psector"
+        act_zoom = QAction(tools_qt.tr(title), self.cmb_psector)
+        title = "Open psector"
+        act_open = QAction(tools_qt.tr(title), self.cmb_psector)
         act_zoom.triggered.connect(lambda: self._execute_menu_action("zoom"))
         act_open.triggered.connect(lambda: self._execute_menu_action("open"))
         menu.addAction(act_zoom)
@@ -786,16 +788,16 @@ class GwLoadProject(QObject):
 
     def _check_user_roles(self):
         """ Check user roles and show/hide toolbars """
-        self.is_role_cm_edit = False
+        self.is_role_addon_cm_edit = False
 
         # Check cm role and adjust CM toolbar if necessary
         cm_role = tools_gw.get_cm_user_role()
-        is_cm_admin = tools_db.check_role_user('role_cm_admin')
+        is_cm_admin = tools_db.check_role_user('role_addon_cm_admin')
         if cm_role:
             cm_role_list = list(cm_role)
-            if 'role_cm_edit' in cm_role_list:
-                self.is_role_cm_edit = True
-                # Hide buttons not wanted for role_cm_edit
+            if 'role_addon_cm_edit' in cm_role_list:
+                self.is_role_addon_cm_edit = True
+                # Hide buttons not wanted for role_addon_cm_edit
                 self._hide_button('86', True)  # GwAddLotButton
                 self._hide_button('87', True)  # GwLotResourceManagementButton
 

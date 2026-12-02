@@ -210,6 +210,9 @@ BEGIN
 			END IF;
 		END IF;
 
+		-- Child exploitation → parent + visibility check
+		SELECT o_expl_id, o_expl_visibility INTO NEW.expl_id, NEW.expl_visibility
+		FROM gw_fct_set_expl_from_parent(NEW.expl_id, NEW.expl_visibility);
 
 		-- Sector ID
 		IF (NEW.sector_id IS NULL) THEN
@@ -308,6 +311,11 @@ BEGIN
 					NEW.muni_id =(SELECT muni_id FROM ve_arc WHERE ST_DWithin(NEW.the_geom, ve_arc.the_geom, v_proximity_buffer)
 					order by ST_Distance (NEW.the_geom, ve_arc.the_geom) LIMIT 1);
 				END IF;
+			END IF;
+
+			-- control when no value
+			IF NEW.muni_id IS NULL THEN
+				NEW.muni_id := 0;
 			END IF;
 		END IF;
 
@@ -592,7 +600,7 @@ BEGIN
 				connec_depth, siphon, arc_id, sector_id, "state",state_type, annotation, "observ", "comment", omzone_id, soilcat_id, function_type,
 				category_type, fluid_type, location_type, workcat_id, workcat_id_end, workcat_id_plan, builtdate, enddate, ownercat_id, muni_id,
 				postcode, district_id, streetaxis_id, postnumber, postcomplement, streetaxis2_id, postnumber2, postcomplement2, descript, rotation,
-				link,verified, the_geom,label_x, label_y,label_rotation, expl_id, publish, inventory,uncertain, num_value, brand_id, model_id,
+				link,verified, the_geom,label_x, label_y,label_rotation, expl_id, publish, inventory,uncertain, xyz_date, num_value, brand_id, model_id,
 				updated_at, updated_by, asset_id, epa_type, units_placement, groove_height, groove_length, expl_visibility, adate, adescript,
 				siphon_type, odorflap, connec_y2, placement_type, label_quadrant, access_type, lock_level, length, width, drainzone_outfall, dwfzone_outfall, 
 				omunit_id, dma_id, uuid, treatment_type, has_treatment, dataquality, dataquality_obs)
@@ -603,7 +611,7 @@ BEGIN
 				NEW.ownercat_id, COALESCE(NEW.muni_id, 0), NEW.postcode, NEW.district_id, NEW.streetaxis_id, NEW.postnumber, NEW.postcomplement, NEW.streetaxis2_id,
 				NEW.postnumber2, NEW.postcomplement2, NEW.descript, NEW.rotation, NEW.link, NEW.verified, NEW.the_geom,
 				NEW.label_x, NEW.label_y, NEW.label_rotation,  COALESCE(NEW.expl_id, 0) , NEW.publish, NEW.inventory,
-				NEW.uncertain, NEW.num_value, NEW.brand_id, NEW.model_id, NEW.updated_at, NEW.updated_by, NEW.asset_id, NEW.epa_type, NEW.units_placement,
+				NEW.uncertain, NEW.xyz_date, NEW.num_value, NEW.brand_id, NEW.model_id, NEW.updated_at, NEW.updated_by, NEW.asset_id, NEW.epa_type, NEW.units_placement,
 				NEW.groove_height, NEW.groove_length, NEW.expl_visibility, NEW.adate, NEW.adescript, NEW.siphon_type, NEW.odorflap,
 				NEW.connec_y2, NEW.placement_type, NEW.label_quadrant, NEW.access_type, NEW.lock_level, NEW.length, NEW.width, NEW.drainzone_outfall, NEW.dwfzone_outfall, 
 				COALESCE(NEW.omunit_id, 0), COALESCE(NEW.dma_id, 0), NEW.uuid, COALESCE(NEW.treatment_type, 0), NEW.has_treatment, NEW.dataquality, NEW.dataquality_obs);
@@ -613,7 +621,7 @@ BEGIN
 				connec_depth, siphon, arc_id, sector_id, "state",state_type, annotation, "observ", "comment", omzone_id, soilcat_id, function_type,
 				category_type, fluid_type, location_type, workcat_id, workcat_id_end, workcat_id_plan, builtdate, enddate, ownercat_id, muni_id,
 				postcode, district_id, streetaxis_id, postnumber, postcomplement, streetaxis2_id, postnumber2, postcomplement2, descript, rotation,
-				link,verified, the_geom, label_x, label_y,label_rotation, expl_id, publish, inventory,uncertain, num_value, brand_id, model_id,
+				link,verified, the_geom, label_x, label_y,label_rotation, expl_id, publish, inventory,uncertain, xyz_date, num_value, brand_id, model_id,
 				updated_at, updated_by, asset_id, epa_type, units_placement, groove_height, groove_length, expl_visibility, adate, adescript,
 				siphon_type, odorflap, connec_y2, placement_type, label_quadrant, access_type, lock_level, length, width, drainzone_outfall, dwfzone_outfall, 
 				omunit_id, dma_id, uuid, treatment_type, has_treatment, dataquality, dataquality_obs)
@@ -624,7 +632,7 @@ BEGIN
 				NEW.ownercat_id, COALESCE(NEW.muni_id, 0), NEW.postcode, NEW.district_id, NEW.streetaxis_id, NEW.postnumber, NEW.postcomplement, NEW.streetaxis2_id,
 				NEW.postnumber2, NEW.postcomplement2, NEW.descript, NEW.rotation, NEW.link, NEW.verified, NEW.the_geom,
 				NEW.label_x, NEW.label_y, NEW.label_rotation,  COALESCE(NEW.expl_id, 0) , NEW.publish, NEW.inventory,
-				NEW.uncertain, NEW.num_value, NEW.brand_id, NEW.model_id, NEW.updated_at, NEW.updated_by, NEW.asset_id,
+				NEW.uncertain, NEW.xyz_date, NEW.num_value, NEW.brand_id, NEW.model_id, NEW.updated_at, NEW.updated_by, NEW.asset_id,
 				NEW.epa_type, NEW.units_placement, NEW.groove_height, NEW.groove_length, NEW.expl_visibility, NEW.adate, NEW.adescript,
 				NEW.siphon_type, NEW.odorflap, NEW.connec_y2, NEW.placement_type, NEW.label_quadrant, NEW.access_type, NEW.lock_level, NEW.length, NEW.width, NEW.drainzone_outfall, NEW.dwfzone_outfall, 
 				COALESCE(NEW.omunit_id, 0), COALESCE(NEW.dma_id, 0), NEW.uuid, COALESCE(NEW.treatment_type, 0), NEW.has_treatment, NEW.dataquality, NEW.dataquality_obs);
@@ -698,6 +706,18 @@ BEGIN
 		RETURN NEW;
 
     ELSIF TG_OP = 'UPDATE' THEN
+
+		IF btrim(coalesce(NEW.code, '')) = '' THEN
+			NEW.code := NULL;
+		END IF;
+
+		IF NEW.code IS NULL AND NEW.the_geom IS NOT NULL THEN
+			NEW.code := gw_fct_generate_code('feature', NEW.gully_type, json_strip_nulls(row_to_json(NEW)::json));
+		END IF;
+
+		-- Child exploitation → parent + visibility check
+		SELECT o_expl_id, o_expl_visibility INTO NEW.expl_id, NEW.expl_visibility
+		FROM gw_fct_set_expl_from_parent(NEW.expl_id, NEW.expl_visibility);
 
 		-- EPA update
 		IF (OLD.epa_type = 'GULLY') AND (NEW.epa_type = 'UNDEFINED') THEN
@@ -944,7 +964,7 @@ BEGIN
 				END IF;
 		END IF;
 
-		--fluid_type
+		-- fluid_type follows the arc when edit_connect_autoupdate_fluid is true
 		IF v_autoupdate_fluid IS TRUE AND NEW.arc_id IS NOT NULL THEN
 			NEW.fluid_type = (SELECT fluid_type FROM arc WHERE arc_id = NEW.arc_id);
 		END IF;
@@ -960,7 +980,7 @@ BEGIN
 			ownercat_id=NEW.ownercat_id, postcode=NEW.postcode, district_id=NEW.district_id, streetaxis2_id=NEW.streetaxis2_id, postnumber2=NEW.postnumber2, postcomplement=NEW.postcomplement,
 			postcomplement2=NEW.postcomplement2, descript=NEW.descript, rotation=NEW.rotation, link=NEW.link, verified=NEW.verified, pjoint_id=NEW.pjoint_id, pjoint_type = NEW.pjoint_type,
 			label_x=NEW.label_x, label_y=NEW.label_y,label_rotation=NEW.label_rotation, publish=NEW.publish, inventory=NEW.inventory, muni_id=NEW.muni_id, streetaxis_id=NEW.streetaxis_id,
-			postnumber=NEW.postnumber,  expl_id=NEW.expl_id, uncertain=NEW.uncertain, num_value=NEW.num_value, updated_at=now(), updated_by=current_user,
+			postnumber=NEW.postnumber,  expl_id=NEW.expl_id, uncertain=NEW.uncertain, xyz_date=NEW.xyz_date, num_value=NEW.num_value, updated_at=now(), updated_by=current_user,
 			asset_id=NEW.asset_id, epa_type=NEW.epa_type, units_placement=NEW.units_placement, groove_height=NEW.groove_height,
 			groove_length=NEW.groove_length, expl_visibility=NEW.expl_visibility, adate=NEW.adate, adescript=NEW.adescript, siphon_type=NEW.siphon_type, odorflap=NEW.odorflap, connec_y2=NEW.connec_y2,
 			placement_type=NEW.placement_type, label_quadrant=NEW.label_quadrant, access_type=NEW.access_type, lock_level=NEW.lock_level, length=NEW.length, width=NEW.width, drainzone_outfall=NEW.drainzone_outfall, 
@@ -977,7 +997,7 @@ BEGIN
 			ownercat_id=NEW.ownercat_id, postcode=NEW.postcode, district_id=NEW.district_id, streetaxis2_id=NEW.streetaxis2_id, postnumber2=NEW.postnumber2, postcomplement=NEW.postcomplement,
 			postcomplement2=NEW.postcomplement2, descript=NEW.descript, rotation=NEW.rotation, link=NEW.link, verified=NEW.verified, pjoint_id=NEW.pjoint_id, pjoint_type = NEW.pjoint_type,
 			label_x=NEW.label_x, label_y=NEW.label_y,label_rotation=NEW.label_rotation, publish=NEW.publish, inventory=NEW.inventory, muni_id=NEW.muni_id, streetaxis_id=NEW.streetaxis_id,
-			postnumber=NEW.postnumber,  expl_id=NEW.expl_id, uncertain=NEW.uncertain, num_value=NEW.num_value, updated_at=now(), updated_by=current_user,
+			postnumber=NEW.postnumber,  expl_id=NEW.expl_id, uncertain=NEW.uncertain, xyz_date=NEW.xyz_date, num_value=NEW.num_value, updated_at=now(), updated_by=current_user,
 			asset_id=NEW.asset_id, epa_type=NEW.epa_type, units_placement=NEW.units_placement, groove_height=NEW.groove_height,
 			groove_length=NEW.groove_length, expl_visibility=NEW.expl_visibility, adate=NEW.adate, adescript=NEW.adescript, siphon_type=NEW.siphon_type, odorflap=NEW.odorflap, connec_y2=NEW.connec_y2,
 			placement_type=NEW.placement_type, label_quadrant=NEW.label_quadrant, access_type=NEW.access_type, lock_level=NEW.lock_level, length=NEW.length, width=NEW.width, drainzone_outfall=NEW.drainzone_outfall, 

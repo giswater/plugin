@@ -16,6 +16,7 @@ import shutil
 import sys
 import sqlite3
 import xml.etree.ElementTree as ET
+from contextlib import contextmanager
 
 from typing import Literal, Dict, Optional, Union, Any, List, Tuple
 from qgis.PyQt.sip import isdeleted
@@ -972,7 +973,7 @@ def hide_parent_layers(excluded_layers=[]):
     """ Hide generic layers """
 
     layers_changed = {}
-    list_layers = ["ve_arc", "ve_node", "ve_connec", "ve_man_frelem", "ve_man_genelem", "ve_link", "ve_element"]
+    list_layers = ["ve_arc", "ve_node", "ve_connec", "ve_man_frelem", "ve_man_genelem", "ve_link"]
     if global_vars.project_type == 'ud':
         list_layers.append("ve_gully")
 
@@ -1081,8 +1082,8 @@ def get_signal_change_tab(dialog, excluded_layers=[], feature_id_widget_name: Op
 
     field_id = feature_type
     if feature_type == "element":
-        viewname = ["ve_man_frelem", "ve_man_genelem", "ve_element"]
-        field_id = ["element", "element", "element"]
+        viewname = ["ve_man_frelem", "ve_man_genelem"]
+        field_id = ["element", "element"]
 
     # Adding auto-completion to a QLineEdit
     if isinstance(feature_id_widget_name, str):
@@ -1121,6 +1122,21 @@ def set_completer_feature_id(widget, feature_type, viewname):
         completer.setModel(model)
 
 
+def _am_extent_table(schema_name):
+    """WS or UD inventory view used for SRID and canvas extent. None if AM is not integrated."""
+    project_type = (global_vars.project_type or "").lower()
+    if project_type == "ud":
+        names = ("v_ext_ud_arc_asset", "ext_ud_arc_asset", "v_ext_ud_node_asset", "ext_ud_node_asset")
+    elif project_type == "ws":
+        names = ("v_ext_ws_arc_asset", "ext_ws_arc_asset")
+    else:
+        names = ("v_ext_ws_arc_asset", "ext_ws_arc_asset", "v_ext_ud_arc_asset", "ext_ud_arc_asset")
+    for name in names:
+        if tools_db.check_view(name, schema_name):
+            return name
+    return None
+
+
 def add_layer_database(tablename=None, the_geom="the_geom", field_id="id", group="GW Layers", sub_group=None, alias=None, sub_sub_group=None, schema=None,
                         visibility=None, auth_id=None, extent=None, passwd=None, create_project=False, force_create_group=False, properties=None,
                         add_to_toc=True, aux_conn=None, is_thread=False):
@@ -1143,8 +1159,17 @@ def add_layer_database(tablename=None, the_geom="the_geom", field_id="id", group
     tablename_og = tablename
     schema_name = tools_db.dao_db_credentials['schema'].replace('"', '') if schema is None else schema
 
-    auth_id = tools_db.get_srid("ext_arc_asset" if schema_name == "am" else "ve_node", schema_name) if auth_id is None else auth_id
-    extent = _get_extent_parameters(schema_name, "ext_arc_asset" if schema_name == "am" else "node") if extent is None else extent
+    if schema_name == "am":
+        am_table = _am_extent_table(schema_name)
+        if auth_id is None and am_table:
+            auth_id = tools_db.get_srid(am_table, schema_name)
+        if extent is None and am_table:
+            extent = _get_extent_parameters(schema_name, am_table)
+    else:
+        if auth_id is None:
+            auth_id = tools_db.get_srid("ve_node", schema_name)
+        if extent is None:
+            extent = _get_extent_parameters(schema_name, "node")
 
     field_id = (field_id or "id").replace(" ", "")
     uri, status = tools_db.get_uri(tablename, the_geom, schema_name)
@@ -1203,9 +1228,7 @@ def add_layer_database(tablename=None, the_geom="the_geom", field_id="id", group
             if row:
                 addparam = row[0]
                 if addparam and addparam.get('refreshSymbology'):
-                    renderer = layer.renderer()
-                    if isinstance(renderer, QgsCategorizedSymbolRenderer):
-                        refresh_categorized_layer_symbology_classes(layer, addparam)
+                    refresh_categorized_layer_symbology_classes(layer, addparam)
 
         if add_to_toc and not create_project:
             if tablename and schema != 'am' and schema != 'cm':
@@ -1312,9 +1335,7 @@ def add_layer_provider(gw_id: str, cfg, group="GW Layers", sub_group=None, alias
     if row:
         addparam = row[0]
         if addparam and addparam.get('refreshSymbology'):
-            renderer = layer.renderer()
-            if isinstance(renderer, QgsCategorizedSymbolRenderer):
-                refresh_categorized_layer_symbology_classes(layer, addparam)
+            refresh_categorized_layer_symbology_classes(layer, addparam)
 
     if visibility is not None:
         if visibility is False:
@@ -1508,6 +1529,15 @@ def refresh_categorized_layer_symbology_classes(layer, addparam=None):
         :param layer: Layer to refresh (QgsVectorLayer)
         :param addparam: Addparams of the layer (dict)
     """
+    if addparam is None:
+        return
+    if isinstance(addparam, str):
+        try:
+            addparam = json.loads(addparam)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            return
+    if not isinstance(addparam, dict):
+        return
 
     field_name = addparam.get('symbolField')
 
@@ -1523,6 +1553,8 @@ def refresh_categorized_layer_symbology_classes(layer, addparam=None):
         spectral = style.colorRamp('Spectral')
         renderer.setSourceColorRamp(spectral.clone())
 
+    if not hasattr(renderer, "classAttribute"):
+        return
     field_name = renderer.classAttribute()
     if not field_name:
         return
@@ -1563,7 +1595,15 @@ def refresh_categorized_layer_symbology_classes(layer, addparam=None):
         sl = src_symbol.symbolLayer(0)
         # Support only layers with width (line symbols)
         if sl and hasattr(sl, "setDataDefinedProperty"):
-            expression = f'case when {dnom_symbol} is not null then -4.862 + 0.977 * ln("{dnom_symbol}" + 159.243) else 0.25 end'
+            # Fitted on the WS band (~60–300 mm → ~0.4–1.1 mm stroke).
+            # UD geom1 is metres (0.2–2.0). *1000 draws a 2 m sewer at ~2.6 mm.
+            # Values under 10 are metres, mapped into that same band.
+            field = dnom_symbol.replace('"', '')
+            expression = (
+                f'with_variable(\'dmm\', if("{field}" is null, null, '
+                f'if("{field}" < 10, 40 + "{field}" * 130, "{field}")), '
+                f'if(@dmm is null, 0.25, -4.862 + 0.977 * ln(@dmm + 159.243)))'
+            )
             sl.setDataDefinedProperty(
                 QgsSymbolLayer.Property.PropertyStrokeWidth,
                 QgsProperty.fromExpression(expression)
@@ -2295,21 +2335,84 @@ def hook_mapzone_array_fk_paste():
         )
 
 
-def load_missing_layers(filter, group="GW Layers", sub_group=None):
-    """ Adds any missing Mincut layers to TOC """
+def load_missing_layers(filter, group="GW Layers", sub_group=None,
+                        is_thread=False, aux_conn=None, force_create_group=False):
+    """Load missing layers whose sys_table.id matches filter (no context in add-layer catalog)."""
 
     sql = f"SELECT id, alias, addparam FROM sys_table " \
           f"WHERE id LIKE '{filter}' AND alias IS NOT NULL " \
           f"ORDER BY orderby DESC"
-    rows = tools_db.get_rows(sql)
-    if rows:
-        for tablename, alias, addparam in rows:
-            lyr = tools_qgis.get_layer_by_tablename(tablename)
-            if not lyr:
-                the_geom = 'the_geom'
-                if addparam and addparam.get('geom'):
-                    the_geom = addparam.get('geom')
-                add_layer_database(tablename, the_geom=the_geom, alias=alias, group=group, sub_group=sub_group)
+    rows = tools_db.get_rows(sql, is_thread=is_thread, aux_conn=aux_conn)
+    if not rows:
+        return True
+
+    for tablename, alias, addparam in rows:
+        if tools_qgis.get_layer_by_tablename(tablename):
+            continue
+
+        if isinstance(addparam, str):
+            try:
+                addparam = json.loads(addparam)
+            except (TypeError, ValueError):
+                addparam = None
+
+        the_geom = 'the_geom'
+        if addparam and addparam.get('geom'):
+            the_geom = addparam.get('geom')
+
+        field_id = "id"
+        if addparam and addparam.get('pkey'):
+            field_id = str(addparam.get('pkey')).replace(" ", "")
+
+        add_layer_database(
+            tablename, the_geom=the_geom, field_id=field_id, alias=alias,
+            group=group, sub_group=sub_group,
+            force_create_group=force_create_group,
+            aux_conn=aux_conn, is_thread=is_thread,
+        )
+
+    return True
+
+
+def load_missing_layers_by_context(level_1, level_2=None, level_3=None,
+                                   is_thread=False, aux_conn=None, force_create_group=False):
+    """Add TOC layers from gw_fct_getaddlayervalues that match context levels (prefix filter)."""
+    body = create_body()
+    json_result = execute_procedure(
+        'gw_fct_getaddlayervalues', body, is_thread=is_thread, aux_conn=aux_conn)
+    if not json_result or json_result.get('status') == 'Failed':
+        return False
+
+    fields = json_result.get('body', {}).get('data', {}).get('fields') or []
+    for field in fields:
+        if field.get('context') is None:
+            continue
+
+        field_level_1, field_level_2, field_level_3 = get_context_menu_levels(field['context'])
+        if not field_level_1 or not field_level_2:
+            continue
+        if field_level_1 != level_1:
+            continue
+        if level_2 is not None and field_level_2 != level_2:
+            continue
+        if level_3 is not None and field_level_3 != level_3:
+            continue
+
+        tablename = field['tableName']
+        if tools_qgis.get_layer_by_tablename(tablename):
+            continue
+
+        the_geom = field['geomField'] if field.get('geomField') not in (None, "None") else None
+        field_id = (field.get('tableId') or "id").replace(" ", "")
+        alias = field['layerName'] if field.get('layerName') is not None else tablename
+        add_layer_database(
+            tablename, the_geom=the_geom, field_id=field_id,
+            group=field_level_1, sub_group=field_level_2, sub_sub_group=field_level_3,
+            alias=alias, force_create_group=force_create_group,
+            aux_conn=aux_conn, is_thread=is_thread,
+        )
+
+    return True
 
 
 def _table_geometry_column(schema, table, aux_conn=None, is_thread=False):
@@ -3344,6 +3447,16 @@ def add_spinbox(**kwargs):
     return widget
 
 
+def _coerce_option_id(value):
+    """Keep integer ids, including 0 (Undefined). None stays None so callers can skip it."""
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (ValueError, TypeError):
+        return value
+
+
 def get_values(dialog, widget, _json=None, ignore_editability=False):
 
     value = None
@@ -3383,12 +3496,9 @@ def get_values(dialog, widget, _json=None, ignore_editability=False):
         value = []
         for i in range(widget.count()):
             if widget.item(i).checkState() == Qt.CheckState.Checked:
-                v = widget.item(i).data(Qt.ItemDataRole.UserRole)
-                try:
-                    v = int(v)
-                except ValueError:
-                    pass
-                value.append(v)
+                v = _coerce_option_id(widget.item(i).data(Qt.ItemDataRole.UserRole))
+                if v is not None:
+                    value.append(v)
     elif isinstance(widget, QWidget):
         # Handle filtered value relation widgets
         if widget.property('widgettype') == 'multiple_option':
@@ -3402,14 +3512,11 @@ def get_values(dialog, widget, _json=None, ignore_editability=False):
             # Build list of selected values
             value = []
             for i in range(widget.count()):
-                # Get the data stored in UserRole for each item
-                v = widget.item(i).data(Qt.ItemDataRole.UserRole)
-                # Try to convert to integer if possible
-                try:
-                    v = int(v)
-                except ValueError:
-                    pass
-                value.append(v)
+                # Get the data stored in UserRole for each item.
+                # None is an item added without an id (Undefined used to land here).
+                v = _coerce_option_id(widget.item(i).data(Qt.ItemDataRole.UserRole))
+                if v is not None:
+                    value.append(v)
 
     key = str(widget.property('columnname')) if widget.property('columnname') else widget.objectName()
     if key == '' or key is None:
@@ -4098,7 +4205,8 @@ def add_item_multiple_option(completer, widget, typeahead):
     if not already_added:
         item = QListWidgetItem()
         item.setText(value)
-        if _key:
+        # id 0 is Undefined (expl/sector/muni). `if _key` drops it, then get_values does int(None).
+        if _key is not None:
             item.setData(Qt.ItemDataRole.UserRole, _key)
         widget.addItem(item)
 
@@ -5625,6 +5733,25 @@ def get_project_info(schemaname=None, order_direction="DESC"):
     return project_info_dict
 
 
+def element_layer_name(feature_class=None, element_type=None):
+    """Class layer for an element: ve_man_genelem or ve_man_frelem."""
+
+    if not feature_class and element_type:
+        element_type = str(element_type).replace("'", "''")
+        sql = (f"SELECT feature_class FROM {lib_vars.schema_name}.cat_feature "
+               f"WHERE id = '{element_type}'")
+        row = tools_db.get_row(sql)
+        feature_class = row[0] if row else None
+    if not feature_class:
+        return None
+    feature_class = feature_class.upper()
+    if feature_class == 'FRELEM':
+        return 've_man_frelem'
+    if feature_class == 'GENELEM':
+        return 've_man_genelem'
+    return None
+
+
 def get_layers_from_feature_type(feature_type):
     """ Get layers of the group @feature_type """
 
@@ -5638,8 +5765,16 @@ def get_layers_from_feature_type(feature_type):
     rows = tools_db.get_rows(sql)
     if rows:
         for row in rows:
+            if row[0] == 've_element':
+                continue
             layer = tools_qgis.get_layer_by_tablename(row[0])
             if layer:
+                list_items.append(layer)
+
+    if feature_type.upper() == 'ELEMENT':
+        for layer_name in ('ve_man_genelem', 've_man_frelem'):
+            layer = tools_qgis.get_layer_by_tablename(layer_name)
+            if layer and layer not in list_items:
                 list_items.append(layer)
 
     return list_items
@@ -7389,9 +7524,6 @@ def set_completer_object(dialog, tablename, field_id="id"):
     """
 
     widget_name = tablename + "_id"
-    if tablename == "ve_element":  # TODO: remove this when refactored
-        widget_name = "element_id"
-
     widget = tools_qt.get_widget(dialog, widget_name)
     if not widget:
         return
@@ -8067,8 +8199,30 @@ def manage_psector_change(cmb_psector, index):
     set_psector_mode_enabled(psector_id=psector_id)
 
 
+@contextmanager
+def sqlite_conn(file_name):
+    """Open ``resources/gis/<file_name>.sqlite`` and close it on exit.
+
+    Yields ``(status, cursor)``. ``status`` is False and ``cursor`` is None
+    when the file is missing or the connection fails. The caller commits;
+    close rolls back anything still pending.
+    """
+
+    status, cursor = create_sqlite_conn(file_name)
+    conn = cursor.connection if cursor is not None else None
+    try:
+        yield status, cursor
+    finally:
+        if conn is not None:
+            conn.close()
+
+
 def create_sqlite_conn(file_name):
-    """ Creates an sqlite connection to a file """
+    """Open ``resources/gis/<file_name>.sqlite`` and return ``(status, cursor)``.
+
+    The caller owns the connection and must close ``cursor.connection``.
+    Prefer ``sqlite_conn()``, which closes on exit.
+    """
 
     status = False
     cursor = None

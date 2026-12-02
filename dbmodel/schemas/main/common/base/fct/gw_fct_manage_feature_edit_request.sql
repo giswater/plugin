@@ -5,7 +5,7 @@ General Public License as published by the Free Software Foundation, either vers
 or (at your option) any later version.
 */
 
---FUNCTION CODE: 3576
+--FUNCTION CODE: 3588
 
 DROP FUNCTION IF EXISTS SCHEMA_NAME.gw_fct_manage_feature_edit_request(json);
 
@@ -77,7 +77,7 @@ BEGIN
 				'feature', '{}'::json,
 				'data', json_build_object('id', v_id)
 			)
-		), 3576, null, null, null);
+		), 3588, null, null, null);
 	END IF;
 
 	v_id := (p_data -> 'data' ->> 'id')::bigint;
@@ -93,7 +93,7 @@ BEGIN
 				'feature', '{}'::json,
 				'data', json_build_object('id', v_id, 'status', 1)
 			)
-		), 3576, null, null, null);
+		), 3588, null, null, null);
 	END IF;
 
 	IF v_action = 'REJECT' THEN
@@ -107,7 +107,7 @@ BEGIN
 				'feature', '{}'::json,
 				'data', json_build_object('id', v_id, 'status', 2)
 			)
-		), 3576, null, null, null);
+		), 3588, null, null, null);
 	END IF;
 
 	IF v_action <> 'GET' THEN
@@ -199,7 +199,7 @@ BEGIN
 			'feature', '{}'::json,
 			'data', json_build_object('review', COALESCE(v_review, '{}'::json), 'fields', v_fields)
 		)
-	), 3576, null, null, null);
+	), 3588, null, null, null);
 
 EXCEPTION
 	WHEN OTHERS THEN

@@ -42,6 +42,8 @@ from .i18n.hot_update_dialog import GwAdminI18NHotUpdate
 from .import_osm import GwImportOsm
 from ...libs import lib_vars, tools_qt, tools_qgis, tools_log, tools_db, tools_os
 from ..ui.docker import GwDocker
+from ..threads.publi_link_task import GwPubliLinkTask
+from .publi_tables_dlg import GwPubliTablesDialog, fill_unlisted_relations
 from ..threads.schema_builder_task import GwSchemaBuilderTask, load_kind_manifest
 from ..threads.multilang_schema_task import GwMultilangSchemaTask
 from ..threads.project_schema_copy import GwCopySchemaTask
@@ -466,12 +468,13 @@ class GwAdminButton:
         parent_schema: str,
         parent_type: str,
     ) -> None:
-        """Wire am into a WS parent schema."""
+        """Wire am into a WS or UD parent schema (at most one of each)."""
+        kind = (parent_type or "ws").upper()
         msg = (
-            "You are about to integrate AM with the following WS schema: {0}\n\n"
+            "You are about to integrate AM with the following {0} schema: {1}\n\n"
             "Are you sure you want to continue?"
         )
-        msg_params = (parent_schema,)
+        msg_params = (kind, parent_schema)
         title = "Integrate am"
         if not tools_qt.show_question(msg, title, msg_params=msg_params):
             return
@@ -491,6 +494,219 @@ class GwAdminButton:
             "am",
             bp,
             description=f"Integrate am ({profile})",
+            on_done=self._on_builder_done_other,
+        )
+
+    def _parent_epsg(self, schema: str) -> str:
+        """EPSG of the latest sys_version row. Never returns 0."""
+        safe = str(schema or "").replace('"', "").replace(";", "").replace("'", "")
+        if not safe:
+            return "25831"
+        row = tools_db.get_row(
+            f'SELECT epsg FROM "{safe}".sys_version ORDER BY id DESC LIMIT 1'
+        )
+        if not row or row[0] in (None, "", 0, "0"):
+            return "25831"
+        return str(row[0])
+
+    def _create_cmms_schema(self, parent_schema=None) -> None:
+        """Create the singleton cmms schema (no parent integration)."""
+        msg = "This process will take a few seconds. Are you sure to continue?"
+        title = "Create cmms schema"
+        if not tools_qt.show_question(msg, title):
+            return
+        srid = self._parent_epsg(parent_schema) if parent_schema else "25831"
+        bp = BuildParams(
+            schema_name="cmms",
+            srid=srid,
+            locale=self.locale,
+            plugin_version=str(self.plugin_version),
+            profile="empty",
+            register_is_new="true",
+            sql_root=self.sql_dir,
+        )
+        self._submit_builder(
+            "cmms",
+            bp,
+            description="Create cmms",
+            on_done=self._on_builder_done_other,
+        )
+
+    def _create_publi_schema(self, parent_schema=None) -> None:
+        """Create the publi schema: configuration tables and functions only."""
+        msg = "This process will take a few seconds. Are you sure to continue?"
+        title = "Create publi schema"
+        if not tools_qt.show_question(msg, title):
+            return
+        srid = self._parent_epsg(parent_schema) if parent_schema else "25831"
+        bp = BuildParams(
+            schema_name="publi",
+            srid=srid,
+            locale=self.locale,
+            plugin_version=str(self.plugin_version),
+            profile="empty",
+            register_is_new="true",
+            sql_root=self.sql_dir,
+        )
+        msg = "Create publi"
+        self._submit_builder(
+            "publi",
+            bp,
+            description=tools_qt.tr(msg),
+            on_done=self._on_builder_done_other,
+        )
+
+    def _integrate_publi_schema(self, parent_schema: str, parent_type: str) -> None:
+        """Seed one schema, then let the user pick which tables are published."""
+        prefix = self._publi_link_prefix(parent_schema)
+        if not prefix:
+            msg = "publi.config_publi_table is missing. Update the publi schema first."
+            tools_qt.show_info_box(msg)
+            return
+        description = "Read tables of {0}"
+        task = GwPubliLinkTask(
+            tools_qt.tr(description, list_params=(parent_schema,)),
+            parent_schema,
+            prefix,
+            seed_only=True,
+        )
+        dlg = getattr(self, "_manage_schemas_dlg", None)
+        if dlg is not None:
+            dlg._set_publi_busy(True)
+            task.progressChanged.connect(dlg._on_publi_progress)
+        task.taskCompleted.connect(partial(self._on_publi_seeded, task, parent_schema, prefix))
+        task.taskTerminated.connect(partial(self._on_publi_link_failed, task, parent_schema))
+        QgsApplication.taskManager().addTask(task)
+
+    def _on_publi_seeded(self, task, parent_schema, prefix, *_args) -> None:
+        self._publi_progress_done()
+        try:
+            rows = tools_db.get_rows(
+                "SELECT id, object_type, source_relation, target_name, active "
+                "FROM publi.config_publi_table "
+                "WHERE source_schema = %s "
+                "ORDER BY orderby NULLS LAST, id",
+                params=(parent_schema,),
+                log_info=False,
+                commit=False,
+            )
+            if not rows:
+                fill_unlisted_relations(parent_schema)
+                rows = tools_db.get_rows(
+                    "SELECT id, object_type, source_relation, target_name, active "
+                    "FROM publi.config_publi_table "
+                    "WHERE source_schema = %s "
+                    "ORDER BY orderby NULLS LAST, id",
+                    params=(parent_schema,),
+                    log_info=False,
+                    commit=False,
+                )
+            if not rows:
+                msg = "No tables to publish for {0}."
+                tools_qt.show_info_box(msg, msg_params=(parent_schema,))
+                return
+            picker = GwPubliTablesDialog(parent_schema, rows)
+            picker.dlg.accepted.connect(partial(self._on_publi_tables_accepted, picker, parent_schema, prefix))
+            self._publi_tables_dlg = picker
+            picker.open(getattr(self, "_manage_schemas_dlg", None))
+        except Exception as exc:
+            msg = "Could not open the publi table list: {0}"
+            tools_qt.show_info_box(msg, "Error", msg_params=(exc,))
+
+    def _on_publi_tables_accepted(self, picker, parent_schema, prefix) -> None:
+        checked_ids, targets = picker.checked()
+        if not self._set_publi_active(parent_schema, checked_ids):
+            return
+        if not targets:
+            msg = "No tables selected. Existing publi tables are left as they are and will not be refreshed."
+            tools_qt.show_info_box(msg)
+            return
+        description = "Publish {0} into publi"
+        task = GwPubliLinkTask(
+            tools_qt.tr(description, list_params=(parent_schema,)),
+            parent_schema,
+            prefix,
+            targets=targets,
+        )
+        dlg = getattr(self, "_manage_schemas_dlg", None)
+        if dlg is not None:
+            dlg._set_publi_busy(True)
+            task.progressChanged.connect(dlg._on_publi_progress)
+        task.taskCompleted.connect(partial(self._on_publi_linked, task, parent_schema))
+        task.taskTerminated.connect(partial(self._on_publi_link_failed, task, parent_schema))
+        QgsApplication.taskManager().addTask(task)
+
+    def _set_publi_active(self, source_schema, checked_ids) -> bool:
+        sql = tools_db._get_sql(
+            "UPDATE publi.config_publi_table "
+            "SET active = id = ANY(%s::int[]) "
+            "WHERE source_schema = %s",
+            params=(list(checked_ids), source_schema),
+        )
+        return tools_db.execute_sql(sql, commit=True)
+
+    def _publi_link_prefix(self, source_schema: str) -> str:
+        """Schema name. Published tables are <schema>_<table>, so two schemas of the same type do not collide."""
+        row = tools_db.get_row("SELECT to_regclass('publi.config_publi_table')")
+        if not row or not row[0]:
+            return ""
+        return source_schema
+
+    def _on_publi_linked(self, task, parent_schema) -> None:
+        self._publi_progress_done()
+        admin_catalog.register_parent_satellite_enabled(parent_schema, "publi")
+        if tools_db.dao:
+            tools_db.dao.commit()
+        data = ((task.sync_result or {}).get("body") or {}).get("data") or {}
+        msg = "Published {0} into publi ({1} ok, {2} failed)."
+        tools_qt.show_info_box(msg, msg_params=(parent_schema, data.get("ok", 0), data.get("failed", 0)))
+        refresh = getattr(self, "_manage_schemas_refresh", None)
+        if refresh:
+            refresh()
+
+    def _on_publi_link_failed(self, task, parent_schema) -> None:
+        self._publi_progress_done()
+        msg = "Could not publish {0} into publi: {1}"
+        detail = task.error or (str(task.exception) if task.exception else "")
+        tools_qt.show_info_box(msg, "Error", msg_params=(parent_schema, detail))
+
+    def _publi_progress_done(self) -> None:
+        dlg = getattr(self, "_manage_schemas_dlg", None)
+        if dlg is None:
+            return
+        dlg._set_publi_busy(False)
+
+    def _integrate_cmms_schema(self, parent_schema=None, parent_type=None) -> None:
+        """Register cmms on the selected WS/UD parent."""
+        parent_schema, parent_type = self._resolve_parent_context(parent_schema, parent_type)
+        if not parent_schema:
+            msg = "Select a WS or UD anchor in the network table."
+            tools_qt.show_info_box(msg)
+            return
+        msg = (
+            "You are about to integrate CMMS with the following schema: {0}\n\n"
+            "Are you sure you want to continue?"
+        )
+        msg_params = (parent_schema,)
+        title = "Integrate cmms"
+        if not tools_qt.show_question(msg, title, msg_params=msg_params):
+            return
+        bp = BuildParams(
+            schema_name="cmms",
+            srid=self._parent_epsg(parent_schema),
+            locale=self.locale,
+            plugin_version=str(self.plugin_version),
+            profile="integrate",
+            parent_schema=parent_schema,
+            parent_type=(parent_type or "ws").lower(),
+            register_parent_schema=parent_schema,
+            infer_parents_from_config="true",
+            sql_root=self.sql_dir,
+        )
+        self._submit_builder(
+            "cmms",
+            bp,
+            description="Integrate cmms",
             on_done=self._on_builder_done_other,
         )
 
@@ -1051,6 +1267,14 @@ class GwAdminButton:
                 cm_schema=schema_name,
                 on_done=on_done,
             )
+        elif kind == "cmms":
+            self._update_cmms(
+                parent_schema=parent_schema,
+                parent_type=parent_type,
+                on_done=on_done,
+            )
+        elif kind == "publi":
+            self._update_publi(on_done=on_done)
         elif kind == "audit":
             self._update_audit(on_done=on_done)
         elif kind == "multilang":
@@ -5016,6 +5240,61 @@ class GwAdminButton:
         self._submit_builder('cm', bp,
                              description=tools_qt.tr(msg),
                              on_done=callback)
+
+    def _update_cmms(self, parent_schema=None, parent_type=None, on_done=None):
+        """Run the cmms 'update' profile in place (semver upgrade)."""
+        row = tools_db.get_row(
+            "SELECT giswater, language, epsg FROM cmms.sys_version "
+            "ORDER BY id DESC LIMIT 1"
+        )
+        current_version = row[0] if row and row[0] else "0.0.0"
+        parent_schema, parent_type = self._resolve_parent_context(parent_schema, parent_type)
+        bp = BuildParams(
+            schema_name="cmms",
+            srid=self._parent_epsg("cmms"),
+            locale=str(row[1] if row and row[1] else self.locale),
+            plugin_version=str(self.plugin_version),
+            project_version=str(current_version),
+            profile="update",
+            run_mode="upgrade",
+            parent_schema=parent_schema or "",
+            parent_type=parent_type,
+            sql_root=self.sql_dir,
+        )
+        callback = on_done if on_done is not None else self._on_builder_done_other
+        msg = "Update cmms schema"
+        self._submit_builder(
+            "cmms",
+            bp,
+            description=tools_qt.tr(msg),
+            on_done=callback,
+        )
+
+    def _update_publi(self, on_done=None):
+        """Run the publi 'update' profile in place (semver upgrade)."""
+        row = tools_db.get_row(
+            "SELECT giswater, language, epsg FROM publi.sys_version "
+            "ORDER BY id DESC LIMIT 1"
+        )
+        current_version = row[0] if row and row[0] else "0.0.0"
+        bp = BuildParams(
+            schema_name="publi",
+            srid=str(row[2] if row and row[2] else "25831"),
+            locale=str(row[1] if row and row[1] else self.locale),
+            plugin_version=str(self.plugin_version),
+            project_version=str(current_version),
+            profile="update",
+            run_mode="upgrade",
+            sql_root=self.sql_dir,
+        )
+        callback = on_done if on_done is not None else self._on_builder_done_other
+        msg = "Update publi schema"
+        self._submit_builder(
+            "publi",
+            bp,
+            description=tools_qt.tr(msg),
+            on_done=callback,
+        )
 
     def _on_builder_done_other_update(self, schema_name, result):
         if not result.ok:

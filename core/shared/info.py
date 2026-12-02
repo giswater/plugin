@@ -17,15 +17,15 @@ from qgis.core import QgsEditFormConfig
 
 from qgis.PyQt.sip import isdeleted
 
-from qgis.PyQt.QtCore import pyqtSignal, QDate, QObject, Qt, QRegularExpression, QDateTime
+from qgis.PyQt.QtCore import pyqtSignal, QDate, QObject, Qt, QRegularExpression, QDateTime, QTimer
 from qgis.PyQt.QtGui import QColor, QStandardItem, QStandardItemModel, QCursor
 from qgis.PyQt.QtWidgets import QAction, QCheckBox, QComboBox, QCompleter, QDoubleSpinBox, \
     QGridLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QSizePolicy, \
     QSpinBox, QSpacerItem, QTableView, QTabWidget, QWidget, QTextEdit, QRadioButton, QToolBox, \
     QMenu, QToolButton, QTableWidget, QDialog, QHeaderView
 from qgis.core import QgsApplication, QgsMapToPixel, QgsVectorLayer, QgsExpression, QgsFeatureRequest, \
-    QgsPointXY, QgsProject, QgsFeature, QgsGeometry, Qgis
-from qgis.gui import QgsDateTimeEdit, QgsMapToolEmitPoint, QgsCollapsibleGroupBox
+    QgsPointXY, QgsProject, QgsFeature, QgsGeometry, QgsPointLocator, Qgis
+from qgis.gui import QgsDateTimeEdit, QgsMapToolEmitPoint, QgsCollapsibleGroupBox, QgsMapToolDigitizeFeature, QgsMapToolCapture
 
 from ..shared.catalog import GwCatalog
 from .dimensioning import GwDimensioning
@@ -90,7 +90,7 @@ class GwInfo(QObject):
         if global_vars.project_type == 'ud':
             self.rel_layers['gully'] = tools_gw.get_layers_from_feature_type('gully')
         self.rel_feature_type = None
-        self.excluded_layers = ["ve_arc", "ve_node", "ve_connec", "ve_element", "ve_gully", "ve_link"]
+        self.excluded_layers = ["ve_arc", "ve_node", "ve_connec", "ve_gully", "ve_link"]
         self.point_xy = {"x": None, "y": None}
 
     def get_info_from_coordinates(self, point, tab_type):
@@ -116,6 +116,7 @@ class GwInfo(QObject):
             self.tab_connections_loaded = False
             self.tab_hydrometer_loaded = False
             self.tab_hydrometer_val_loaded = False
+            self.tab_cmms_loaded = False
             self.tab_visit_loaded = False
             self.tab_event_loaded = False
             self.tab_document_loaded = False
@@ -324,10 +325,14 @@ class GwInfo(QObject):
             self.prev_action = None
         tools_gw.connect_signal(self.iface.actionAddFeature().toggled, self._action_is_checked,
                                 'info', 'add_feature_actionAddFeature_toggled_action_is_checked')
+        self._cancel_frelem_capture()
         self.feature_cat = feature_cat
         # self.info_layer must be global because apparently the disconnect signal is not disconnected correctly if
         # parameters are passed to it
-        self.info_layer = tools_qgis.get_layer_by_tablename(feature_cat.parent_layer)
+        layer_name = feature_cat.parent_layer
+        if (feature_cat.feature_type or '').upper() == 'ELEMENT':
+            layer_name = tools_gw.element_layer_name(feature_cat.feature_class) or layer_name
+        self.info_layer = tools_qgis.get_layer_by_tablename(layer_name)
 
         # Order liked_feature
         if self.info_layer and (feature_cat.feature_class == 'GENELEM' or linked_feature):
@@ -347,6 +352,11 @@ class GwInfo(QObject):
             feature = QgsFeature(self.info_layer.fields())
             self.info_layer.addFeature(feature)
 
+        elif self.info_layer and (feature_cat.feature_class or '').upper() == 'FRELEM' \
+                and self.info_layer.geometryType() != Qgis.GeometryType.Point:
+            # ve_man_frelem is the regulator line. Insert is still one point, same as ve_element was.
+            self._capture_frelem_point(connect_signal, linked_feature)
+
         elif self.info_layer:
             # The user selects a feature (for example junction) to insert, but before clicking on the canvas he
             # realizes that he has made a mistake and selects another feature, without this two features would
@@ -364,7 +374,7 @@ class GwInfo(QObject):
                                     'info', 'add_feature_featureAdded_open_new_feature')
         else:
             msg = "Layer not found"
-            tools_qgis.show_warning(msg, parameter=feature_cat.parent_layer)
+            tools_qgis.show_warning(msg, parameter=layer_name)
 
     """ FUNCTIONS RELATED WITH TAB PLAN """
 
@@ -634,6 +644,10 @@ class GwInfo(QObject):
 
         btn_cancel = self.dlg_cf.findChild(QPushButton, 'btn_cancel')
         btn_accept = self.dlg_cf.findChild(QPushButton, 'btn_accept')
+        # One Apply slot. A second _manage_edition (empty my_json) was leaving edit mode.
+        self.dlg_cf.btn_apply.clicked.connect(partial(
+            self._apply_from_btn, dlg_cf, self.action_edit, feature_id, new_feature,
+            False, from_apply=True, linked_feature=linked_feature))
         try:
             title = f"{complet_result['body']['form']['headerText']}"
         except KeyError:
@@ -681,8 +695,6 @@ class GwInfo(QObject):
             dlg_cf.dlg_closed.connect(self._manage_prev_action)
             dlg_cf.key_escape.connect(partial(tools_gw.close_dialog, dlg_cf))
             btn_cancel.clicked.connect(partial(self._manage_info_close, dlg_cf))
-            self.dlg_cf.btn_apply.clicked.connect(partial(self._apply_from_btn, dlg_cf, self.action_edit, feature_id, new_feature,
-                                                          False, from_apply=True, linked_feature=linked_feature))
             btn_accept.clicked.connect(
             partial(self._accept_from_btn, dlg_cf, self.action_edit, new_feature, self.my_json, complet_result, False, linked_feature=linked_feature))
             dlg_cf.key_enter.connect(
@@ -732,6 +744,11 @@ class GwInfo(QObject):
         self.table_parent = str(complet_result['body']['feature']['tableParent'])
         schema_name = str(complet_result['body']['feature']['schemaName'])
         self.layer = tools_qgis.get_layer_by_tablename(self.table_parent, False, False, schema_name)
+        # Info still reports parent_layer ve_element. Digitizing and the form use the class layer.
+        if self.layer is None and self.table_parent == 've_element':
+            layer_name = tools_gw.element_layer_name(element_type=self.feature_type)
+            if layer_name:
+                self.layer = tools_qgis.get_layer_by_tablename(layer_name, False, False, schema_name)
 
     def _get_actions(self):
         """ Sets class variables for actions """
@@ -923,7 +940,6 @@ class GwInfo(QObject):
 
         # Actions signals
         self.action_edit.triggered.connect(partial(self._manage_edition, dlg_cf, self.action_edit, fid, new_feature, generic=False))
-        self.dlg_cf.btn_apply.clicked.connect(partial(self._manage_edition, dlg_cf, self.action_edit, fid, new_feature, False, from_apply=True))
         self.action_catalog.triggered.connect(partial(self._open_catalog, tab_type, self.feature_type, child_type))
         self.action_workcat.triggered.connect(partial(GwWorkcat(self.iface, self.canvas).create_workcat))
         self.action_mapzone.triggered.connect(
@@ -1664,15 +1680,21 @@ class GwInfo(QObject):
             self._get_last_value(dialog, generic)
             geom_pending = self.point_xy.get('x') is not None
             if str(self.my_json) == '{}' and str(self.my_json_epa) == '{}' and not geom_pending:
+                # Apply with nothing pending stays in edit mode. Leaving edit (pencil) still locks the form.
+                if from_apply:
+                    return False
                 tools_qt.set_action_checked(action_edit, False)
                 tools_gw.enable_widgets(dialog, self.complet_result['body']['data'], False)
                 if self.epa_complet_result:
                     tools_gw.enable_widgets(dialog, self.epa_complet_result['body']['data'], False)
                 self._enable_actions(dialog, False)
                 return False
-            save = self._ask_for_save(action_edit, fid)
+            # Accept saves without asking. Apply does the same. The question only
+            # remains when leaving edit mode with the pencil, where Cancel means discard.
+            save = True if from_apply else self._ask_for_save(action_edit, fid)
             if save:
-                accepted = self._manage_accept(dialog, action_edit, new_feature, self.my_json, False, generic)
+                accepted = self._manage_accept(
+                    dialog, action_edit, new_feature, self.my_json, False, generic, keep_editing=from_apply)
             elif self.new_feature_id is not None:
                 if lib_vars.session_vars['dialog_docker'] and lib_vars.session_vars['info_docker']:
                     self._manage_docker_close()
@@ -1685,10 +1707,19 @@ class GwInfo(QObject):
                 self._reload_epa_tab(dialog)
                 self._reset_my_json()
             if from_apply:
-                action_edit.setChecked(True)
-                tools_gw.enable_all(dialog, self.complet_result['body']['data'], from_apply=True)
-                if self.epa_complet_result:
-                    tools_gw.enable_all(dialog, self.epa_complet_result['body']['data'], from_apply=True)
+                # Save used to uncheck the pencil and gray the fields. Apply leaves that state alone.
+                # enable_all(from_apply=True) did not clear those styles, so the form looked locked.
+                if not action_edit.isChecked():
+                    action_edit.setChecked(True)
+                    tools_gw.enable_all(dialog, self.complet_result['body']['data'])
+                    if self.epa_complet_result:
+                        tools_gw.enable_all(dialog, self.epa_complet_result['body']['data'])
+                    self._enable_actions(dialog, True)
+                # Apply keeps the dialog open. Accept closes it, so the stale widgets
+                # were never visible there. Re-read the row so computed columns
+                # (sys_y, sys_elev, z, ...) show what the database stored.
+                if save and accepted:
+                    self.refresh_from_db()
         else:
             tools_qt.set_action_checked(action_edit, True)
             tools_gw.enable_all(dialog, self.complet_result['body']['data'])
@@ -1708,13 +1739,15 @@ class GwInfo(QObject):
             if linked_feature:
                 self._manage_linked_feature(linked_feature)
 
-    def _manage_accept(self, dialog, action_edit, new_feature, my_json, close_dlg, generic=False):
+    def _manage_accept(self, dialog, action_edit, new_feature, my_json, close_dlg, generic=False, keep_editing=False):
 
         self._get_last_value(dialog, generic)
         if not self._merge_epa_type_on_accept(dialog, my_json, new_feature):
             return False
         status = self._accept(dialog, self.complet_result, my_json, close_dlg=close_dlg, new_feature=new_feature, generic=generic)
-        if status:  # Commit succesfull and dialog keep opened
+        # Apply (keep_editing) leaves the pencil on. Accept closes the dialog.
+        # Anything else that stays open drops back to read-only.
+        if status and not keep_editing:
             tools_qt.set_action_checked(action_edit, False)
             tools_gw.enable_widgets(dialog, self.complet_result['body']['data'], False)
             if self.epa_complet_result:
@@ -1791,6 +1824,28 @@ class GwInfo(QObject):
             tools_qt.set_action_checked(action_edit, True)
             return False
         return True
+
+    def _drop_insert_buffer(self):
+        """ Remove the digitized feature once setfields has stored it.
+
+        Accept gets this for free: closing the dialog rolls the layer back.
+        Apply keeps the dialog open, so the buffer geometry and the database
+        geometry (reversed when the slope demands it) were both on the map.
+        """
+
+        layer = self.layer_new_feature or self.layer
+        if layer is None:
+            return
+        try:
+            if layer.isEditable():
+                layer.rollBack()
+            layer.dataProvider().reloadData()
+            # The form stays in edit mode. A fresh session has no buffered geometry.
+            if not layer.isEditable():
+                layer.startEditing()
+            layer.triggerRepaint()
+        except (AttributeError, RuntimeError):
+            pass
 
     def _roll_back(self):
         """ Discard changes in current layer """
@@ -1871,6 +1926,11 @@ class GwInfo(QObject):
             return False
 
         after_insert = False
+        # New feature: setfields writes the row, including a geometry the trigger may reverse.
+        # The digitized copy stays in the edit buffer until the dialog closes and rolls back,
+        # so Apply was drawing both directions. Drop that copy here, while the form stays open.
+        inserted_new = False
+        drop_insert_buffer = False
 
         # Tab data
         p_table_id = complet_result['body']['feature']['tableName']
@@ -1894,6 +1954,7 @@ class GwInfo(QObject):
 
             # If we create a new feature
             if self.new_feature_id is not None:
+                inserted_new = not close_dlg
                 if new_feature is False:
                     new_feature = tools_qt.get_feature_by_id(self.layer, self.new_feature_id)
                 new_feature.setAttribute(id_name, newfeature_id)
@@ -1975,7 +2036,14 @@ class GwInfo(QObject):
                     msg_level = 1
                 msg_level = Qgis.MessageLevel(msg_level)
                 tools_qgis.show_message(msg, message_level=msg_level, dialog=dialog)
+                if inserted_new:
+                    drop_insert_buffer = True
                 self._reload_fields(dialog, json_result, p_widget)
+                # Focus-loss save does not ask "Are you sure?". setfields only returns
+                # autoupdateReloadFields (sys_*), so elev/ymax stay stale until Apply+OK,
+                # which is the path that calls refresh_from_db. Do that re-read here too.
+                if p_widget and not close_dlg:
+                    self.refresh_from_db()
                 if epa_type_changed:
                     self.epa_type = str(new_epa_type_value)
                     self._reload_epa_tab(dialog)
@@ -2020,6 +2088,9 @@ class GwInfo(QObject):
         # Update geometry even when no other fields changed (Set Geom on GENELEM)
         if self.point_xy.get('x') is not None:
             self._update_geom(p_table_id, id_name, newfeature_id)
+
+        if drop_insert_buffer:
+            self._drop_insert_buffer()
 
         # Force a map refresh
         tools_qgis.refresh_map_canvas()  # First refresh all the layers
@@ -2368,6 +2439,10 @@ class GwInfo(QObject):
             if widget is None:
                 widget = dialog.findChild(QPushButton, f'{field["widgetname"]}')
             if widget:
+                # Buttons other than arc node_1/node_2 come back without "value".
+                # KeyError here aborts the rest of the refresh, so later columns stay stale.
+                if 'value' not in field:
+                    continue
                 cur_value = tools_qt.get_text(dialog, widget, return_string_null=False)
                 value = field["value"]
                 if value is None:
@@ -2733,6 +2808,12 @@ class GwInfo(QObject):
             filter_fields = f'"feature_id":{{"value":"{self.feature_id}","filterSign":"="}}'
             self._init_tab(self.complet_result, filter_fields, id_name="feature_id")
             self.tab_hydrometer_val_loaded = True
+        # Tab 'CMMS visits'
+        elif self.tab_main.widget(index_tab).objectName() == 'tab_cmms' and not self.tab_cmms_loaded:
+            self._manage_dlg_widgets(self.complet_result, self.complet_result['body']['data'], False, tab='tab_cmms')
+            filter_fields = f'"feature_id":{{"value":"{self.feature_id}","filterSign":"="}}'
+            self._init_tab(self.complet_result, filter_fields, id_name="feature_id")
+            self.tab_cmms_loaded = True
         # Tab 'Visit'
         elif self.tab_main.widget(index_tab).objectName() == 'tab_visit' and not self.tab_visit_loaded:
             self._manage_dlg_widgets(self.complet_result, self.complet_result['body']['data'], False, tab='tab_visit')
@@ -2926,7 +3007,11 @@ class GwInfo(QObject):
             return False, False
         widget = tools_gw.add_tableview_header(widget, fields, headers)
         widget = tools_gw.fill_tableview_rows(widget, fields)
-        tools_qt.set_tableview_config(widget, edit_triggers=QTableView.EditTrigger.DoubleClicked, section_resize_mode=QHeaderView.ResizeMode.Interactive)
+        # EPA tables are edited in place. A double click on the CMMS tables opens a dialog.
+        edit_triggers = QTableView.EditTrigger.DoubleClicked
+        if 'tab_cmms' in widgetname:
+            edit_triggers = QTableView.EditTrigger.NoEditTriggers
+        tools_qt.set_tableview_config(widget, edit_triggers=edit_triggers, section_resize_mode=QHeaderView.ResizeMode.Interactive)
         widget: QWidget = tools_gw.set_tablemodel_config(dialog, widget, linkedobject, Qt.SortOrder.DescendingOrder)
         if 'tab_epa' in widgetname:
             widget.doubleClicked.connect(partial(epa_tbl_doubleClicked, widget, self.dlg_cf))
@@ -3244,6 +3329,8 @@ class GwInfo(QObject):
             tools_qgis.show_warning(msg, parameter=e)
         finally:
             self._cancel_snapping_tool(dialog, action)
+            if is_inserting:
+                QTimer.singleShot(0, self.iface.actionPan().trigger)
 
     def _set_to_arc(self, dialog, feat_id, child_type, widget_name, simple=False):
         """
@@ -3322,6 +3409,147 @@ class GwInfo(QObject):
         if not self.iface.actionAddFeature().isChecked():
             tools_gw.disconnect_signal('info', 'add_feature_actionAddFeature_toggled_action_is_checked')
 
+    def _cancel_frelem_capture(self, rollback=True):
+
+        tool = getattr(self, '_frelem_emit_point', None)
+        if tool is not None:
+            self._frelem_emit_point = None
+            self._frelem_tool_hold = tool
+            try:
+                self.canvas.unsetMapTool(tool)
+            except RuntimeError:
+                pass
+        tools_gw.disconnect_signal('info', 'add_feature_frelem_point')
+        tools_gw.disconnect_signal('info', 'add_feature_frelem_point_cancel')
+        layer = getattr(self, 'info_layer', None)
+        if layer is not None and getattr(self, '_frelem_started_edit', False):
+            self._frelem_started_edit = False
+            if rollback:
+                try:
+                    if layer.isEditable():
+                        layer.rollBack()
+                except RuntimeError:
+                    pass
+
+    def _frelem_pan(self):
+
+        self._frelem_tool_hold = None
+        try:
+            self.iface.actionPan().trigger()
+        except RuntimeError:
+            pass
+
+    def _frelem_capture_canceled(self):
+
+        self._cancel_frelem_capture()
+        self._frelem_pan()
+
+    def _capture_frelem_point(self, connect_signal, linked_feature):
+        """Same point digitizing as Add Feature: project snapping, one click. The line is not what you draw."""
+
+        self._frelem_connect_signal = connect_signal
+        self._frelem_linked_feature = linked_feature
+        self.iface.actionPan().trigger()
+        self.iface.setActiveLayer(self.info_layer)
+        self._frelem_started_edit = not self.info_layer.isEditable()
+        if self._frelem_started_edit:
+            self.info_layer.startEditing()
+        tool = QgsMapToolDigitizeFeature(
+            self.canvas, self.iface.cadDockWidget(), QgsMapToolCapture.CaptureMode.CapturePoint)
+        tool.setLayer(self.info_layer)
+        # ve_man_frelem is a line. The click is still a point, same as ve_element was.
+        tool.setCheckGeometryType(False)
+        self._frelem_emit_point = tool
+        self.canvas.setMapTool(tool)
+        tools_gw.connect_signal(tool.digitizingCompleted, self._frelem_digitized, 'info', 'add_feature_frelem_point')
+        tools_gw.connect_signal(
+            tool.digitizingCanceled, self._frelem_capture_canceled, 'info', 'add_feature_frelem_point_cancel')
+
+    def _snap_frelem_to_node(self, point):
+        """Project snapping, then the node under the cursor. The regulator is stored on that node."""
+
+        node_layer = tools_qgis.get_layer_by_tablename('ve_node')
+        event_point = self.snapper_manager.get_event_point(point=point)
+        if node_layer is None or event_point is None:
+            return point
+        snapper = self.snapper_manager.snapper
+        previous = snapper.currentLayer()
+        snapper.setCurrentLayer(node_layer)
+        result = snapper.snapToCurrentLayer(event_point, QgsPointLocator.Type.Vertex)
+        snapper.setCurrentLayer(previous)
+        snapped = self.snapper_manager.get_snapped_point(result)
+        if snapped is None:
+            return point
+        return snapped
+
+    def _frelem_digitized(self, feature):
+
+        connect_signal = self._frelem_connect_signal
+        linked_feature = self._frelem_linked_feature
+        geom = feature.geometry()
+        if geom is None or geom.isEmpty():
+            self._cancel_frelem_capture()
+            self.iface.actionPan().trigger()
+            return
+        point = geom.asPoint()
+        point = self._snap_frelem_to_node(point)
+        list_points = f'"x1":{point.x()}, "y1":{point.y()}'
+        # Keep the layer editable. new_feature_id is what stops the form from saving itself on open.
+        self._cancel_frelem_capture(rollback=False)
+        QTimer.singleShot(0, self._frelem_pan)
+        if not self.info_layer.isEditable():
+            self.info_layer.startEditing()
+        config = self.info_layer.editFormConfig()
+        self.conf_supp = config.suppress()
+        config.setSuppress(QgsEditFormConfig.FeatureFormSuppress.SuppressOn)
+        self.info_layer.setEditFormConfig(config)
+        tools_gw.disconnect_signal('info', 'add_feature_featureAdded_open_new_feature')
+        qgs_feature = QgsFeature(self.info_layer.fields())
+        self.info_layer.addFeature(qgs_feature)
+        tools_gw.init_docker()
+        global is_inserting  # noqa: F824
+        is_inserting = True
+        self.info_feature = GwInfo('data')
+        self.info_feature.prev_action = None
+        result, _dialog = self.info_feature._get_feature_insert(
+            point=list_points, feature_cat=self.feature_cat, new_feature_id=qgs_feature.id(),
+            layer_new_feature=self.info_layer, tab_type='data', new_feature=qgs_feature,
+            connect_signal=connect_signal, linked_feature=linked_feature)
+        if _dialog is not None:
+            _dialog.dlg_closed.connect(self._frelem_pan)
+        config.setSuppress(self.conf_supp)
+        self.info_layer.setEditFormConfig(config)
+        if not result:
+            self.info_layer.deleteFeature(qgs_feature.id())
+            self.iface.actionRollbackEdits().trigger()
+            is_inserting = False
+
+    def _coordinates_from_geometry(self, geom):
+        """x1,y1[,x2,y2] from the geometry itself.
+
+        The layer type is not the geometry type. A node point copied onto ve_man_frelem is still a point.
+        """
+
+        if geom is None or geom.isEmpty():
+            return None
+        if geom.type() == Qgis.GeometryType.Point:
+            point = geom.asPoint()
+            return f'"x1":{point.x()}, "y1":{point.y()}'
+        if geom.type() != Qgis.GeometryType.Line:
+            return None
+        points = geom.asPolyline()
+        if len(points) < 2 and geom.isMultipart():
+            parts = geom.asMultiPolyline()
+            points = parts[0] if parts else points
+        if not points:
+            return None
+        start = points[0]
+        text = f'"x1":{start.x()}, "y1":{start.y()}'
+        if len(points) > 1:
+            end = points[-1]
+            text += f', "x2":{end.x()}, "y2":{end.y()}'
+        return text
+
     def _open_new_feature(self, feature_id, connect_signal=None, linked_feature=None):
         """
         :param feature_id: Parameter sent by the featureAdded method itself
@@ -3332,25 +3560,21 @@ class GwInfo(QObject):
         feature = tools_qt.get_feature_by_id(self.info_layer, feature_id)
         if (linked_feature and linked_feature.get('geometry')):
             geom = QgsGeometry.fromWkt(linked_feature.get('geometry', {}).get("st_astext"))
-            if geom:
+            if geom and not geom.isEmpty():
                 feature.setGeometry(geom)
-        geom = feature.geometry()
         list_points = None
         try:
-            if self.info_layer.geometryType() == 0:
-                points = geom.asPoint()
-                list_points = f'"x1":{points.x()}, "y1":{points.y()}'
-            elif self.info_layer.geometryType() in (1, 2):
-                points = geom.asPolyline()
-                init_point = points[0]
-                last_point = points[-1]
-                list_points = f'"x1":{init_point.x()}, "y1":{init_point.y()}'
-                list_points += f', "x2":{last_point.x()}, "y2":{last_point.y()}'
-            else:
-                msg = "NO FEATURE TYPE DEFINED"
-                tools_log.log_info(msg)
+            list_points = self._coordinates_from_geometry(feature.geometry())
         except Exception:
             pass
+        # ve_man_frelem is a line. The parent node is a point, so asPolyline() throws and
+        # the insert used to go out with no coordinates (reduced_geometry null, message 3694).
+        if list_points is None and linked_feature:
+            geometry = linked_feature.get('geometry') or {}
+            x = geometry.get('x')
+            y = geometry.get('y')
+            if x is not None and y is not None:
+                list_points = f'"x1":{x}, "y1":{y}'
 
         tools_gw.init_docker()
         global is_inserting  # noqa: F824

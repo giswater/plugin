@@ -42,6 +42,8 @@ def run(args: argparse.Namespace, out: Out) -> int:  # noqa: C901
         out.warn("kind=cibs usually uses schema name 'cibs' (singleton satellite).")
     if args.kind == "audit" and args.schema != "audit":
         out.warn("kind=audit usually uses schema name 'audit'.")
+    if args.kind == "cmms" and args.schema != "cmms":
+        out.warn("kind=cmms usually uses schema name 'cmms' (singleton satellite).")
 
     target_repr = h.safe_target_repr(args)
     if target_repr:
@@ -100,24 +102,6 @@ def run(args: argparse.Namespace, out: Out) -> int:  # noqa: C901
             if conn is not None:
                 conn.close()
             return 1
-
-        if args.kind == "am" and parent_type == "ud":
-            out.error(
-                "kind=am: parent project is UD. AM only integrates with WS parent schemas."
-            )
-            if conn is not None:
-                conn.close()
-            return 1
-
-        if args.kind == "am" and conn is not None and not args.check:
-            linked = h.detect_am_linked_parent(conn, args.schema or "am")
-            if linked:
-                out.error(
-                    f"kind=am: already integrated with parent '{linked}'. "
-                    "AM is a singleton satellite (one parent per database)."
-                )
-                conn.close()
-                return 1
 
     locale = args.locale
     parent_for_srid = args.parent_schema or args.ws_schema or args.ud_schema or ""

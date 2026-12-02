@@ -38,7 +38,7 @@ BEGIN
 	SET search_path = "SCHEMA_NAME", public;
 
 	IF p_changes IS NULL OR jsonb_typeof(p_changes) <> 'object' THEN
-		v_message_id := '4768';
+		v_message_id := '4802';
 		PERFORM gw_fct_getmessage(json_build_object(
 			'client', json_build_object('device', 4, 'lang', 'en_US'),
 			'feature', '{}'::json,
@@ -51,7 +51,7 @@ BEGIN
 	FROM jsonb_each_text(p_changes) e;
 
 	IF v_changes IS NULL THEN
-		v_message_id := '4768';
+		v_message_id := '4802';
 		PERFORM gw_fct_getmessage(json_build_object(
 			'client', json_build_object('device', 4, 'lang', 'en_US'),
 			'feature', '{}'::json,
@@ -62,7 +62,7 @@ BEGIN
 	IF p_table_name IS NULL OR p_table_id IS NULL
 		OR p_table_name NOT IN ('node', 'arc', 'connec', 'link', 'gully')
 		OR to_regclass(format('ve_%s', p_table_name)) IS NULL THEN
-		v_message_id := '4764';
+		v_message_id := '4798';
 		PERFORM gw_fct_getmessage(json_build_object(
 			'client', json_build_object('device', 4, 'lang', 'en_US'),
 			'feature', '{}'::json,
@@ -77,7 +77,7 @@ BEGIN
 	USING p_table_id;
 
 	IF v_child IS NULL OR to_regclass(v_child) IS NULL THEN
-		v_message_id := '4764';
+		v_message_id := '4798';
 		PERFORM gw_fct_getmessage(json_build_object(
 			'client', json_build_object('device', 4, 'lang', 'en_US'),
 			'feature', '{}'::json,
@@ -90,7 +90,7 @@ BEGIN
 	USING p_table_id;
 
 	IF v_hit IS NULL THEN
-		v_message_id := '4764';
+		v_message_id := '4798';
 		PERFORM gw_fct_getmessage(json_build_object(
 			'client', json_build_object('device', 4, 'lang', 'en_US'),
 			'feature', '{}'::json,
@@ -109,7 +109,7 @@ BEGIN
 	LIMIT 1;
 
 	IF v_bad IS NOT NULL THEN
-		v_message_id := '4766';
+		v_message_id := '4800';
 		PERFORM gw_fct_getmessage(json_build_object(
 			'client', json_build_object('device', 4, 'lang', 'en_US'),
 			'feature', '{}'::json,

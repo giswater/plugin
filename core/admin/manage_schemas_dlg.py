@@ -30,13 +30,15 @@ _COL_UPDATED = 6
 _MAX_VISIBLE_NETWORK_ROWS = 4
 _FIXED_WIDTH = 1120
 _SATELLITE_GROUPS = (
-    "grb_utils", "grb_cibs", "grb_am", "grb_cm", "grb_i18n", "grb_audit",
+    "grb_utils", "grb_cibs", "grb_am", "grb_cm", "grb_cmms", "grb_publi", "grb_i18n", "grb_audit",
 )
 _SATELLITE_INFO_LABELS = (
     "lbl_utils_info",
     "lbl_cibs_info",
     "lbl_am_info",
     "lbl_cm_info",
+    "lbl_cmms_info",
+    "lbl_publi_info",
     "lbl_audit_info",
     "lbl_i18n_info",
 )
@@ -130,6 +132,7 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
         self.layout_satellites.setRowStretch(0, 1)
         self.layout_satellites.setRowStretch(1, 1)
         self.layout_satellites.setRowStretch(2, 1)
+        self.layout_satellites.setRowStretch(3, 1)
         self.grb_connection.setSizePolicy(
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed,
         )
@@ -340,6 +343,14 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
         self.btn_cm_sample.clicked.connect(partial(self._load_cm_sample))
         self.btn_cm_qgis.clicked.connect(partial(self._create_cm_qgis))
         self.btn_delete_cm.clicked.connect(partial(self._delete_cm))
+        self.btn_cmms_create.clicked.connect(partial(self._create_cmms))
+        self.btn_cmms_integrate.clicked.connect(partial(self._integrate_cmms))
+        self.btn_cmms_update.clicked.connect(partial(self._update_cmms))
+        self.btn_cmms_delete.clicked.connect(partial(self._delete_cmms))
+        self.btn_publi_create.clicked.connect(partial(self._create_publi))
+        self.btn_publi_update.clicked.connect(partial(self._update_publi))
+        self.btn_publi_integrate.clicked.connect(partial(self._integrate_publi))
+        self.btn_publi_delete.clicked.connect(partial(self._delete_publi))
         self.btn_i18n_create.clicked.connect(partial(self.admin._create_i18n))
         self.btn_i18n_update.clicked.connect(partial(self.admin._update_i18n))
         self.btn_i18n_delete.clicked.connect(partial(self._delete_other_schema, 'multilang'))
@@ -398,7 +409,7 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
     def _network_rows(self) -> list[dict]:
         return [
             row for row in self._inventory_rows
-            if str(row.get("kind") or "").upper() in ("WS", "UD")
+            if str(row.get("kind") or "").upper() not in ("", "PUBLI")
         ]
 
     def _refresh_inventory(self) -> None:
@@ -555,6 +566,8 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
         cibs_row = self._satellite_row(schema="cibs")
         am_row = self._satellite_row(kind="AM") or self._satellite_row(schema="am")
         cm_row = self._satellite_row(kind="CM")
+        cmms_row = self._satellite_row(kind="CMMS") or self._satellite_row(schema="cmms")
+        publi_row = self._satellite_row(kind="PUBLI") or self._satellite_row(schema="publi")
         audit_row = self._satellite_row(kind="AUDIT") or self._satellite_row(schema="audit")
         i18n_row = self._satellite_row(kind="MULTILANG") or self._satellite_row(schema="multilang")
 
@@ -562,6 +575,10 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
         self._update_satellite_panel("grb_cibs", "lbl_cibs_info", "Cibs", cibs_row, "cibs")
         self._update_satellite_panel("grb_am", "lbl_am_info", "AM", am_row, "am")
         self._update_satellite_panel("grb_cm", "lbl_cm_info", "CM", cm_row, "cm")
+        self._update_satellite_panel("grb_cmms", "lbl_cmms_info", "CMMS", cmms_row, "cmms")
+        self._update_satellite_panel("grb_publi", "lbl_publi_info", "Publi", publi_row, "publi")
+        if publi_row:
+            self._set_info_label("lbl_publi_info", self._format_publi_info(publi_row))
         self._update_satellite_panel("grb_i18n", "lbl_i18n_info", "Multilang", i18n_row, "multilang")
         self._update_satellite_panel("grb_audit", "lbl_audit_info", "Audit", audit_row, "audit")
         self._update_network_label()
@@ -614,6 +631,8 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
         cibs_row = self._satellite_row(schema="cibs")
         am_row = self._satellite_row(kind="AM") or self._satellite_row(schema="am")
         cm_row = self._satellite_row(kind="CM")
+        cmms_row = self._satellite_row(kind="CMMS") or self._satellite_row(schema="cmms")
+        publi_row = self._satellite_row(kind="PUBLI") or self._satellite_row(schema="publi")
         audit_row = self._satellite_row(kind="AUDIT") or self._satellite_row(schema="audit")
         i18n_row = self._satellite_row(kind="MULTILANG") or self._satellite_row(schema="multilang")
 
@@ -621,6 +640,8 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
         cibs_exists = cibs_row is not None
         am_exists = am_row is not None
         cm_exists = cm_row is not None
+        cmms_exists = cmms_row is not None
+        publi_exists = publi_row is not None
         audit_namespace = audit_row is not None
         audit_full = admin_catalog.is_audit_fully_installed()
         i18n_exists = i18n_row is not None
@@ -650,19 +671,26 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
         )
         self.btn_cibs_copy.setEnabled(has_network_parent and cibs_exists)
 
-        am_integrated = admin_catalog.am_is_integrated(am_row, self._inventory_rows)
+        am_kind_linked = admin_catalog.am_kind_is_linked(
+            am_row, self._inventory_rows, parent_kind
+        )
+        am_kind_supported = admin_catalog.am_parent_kind_supported(
+            getattr(self.admin, "sql_dir", "") or "", parent_kind
+        )
 
         self.btn_create_am.setEnabled(not am_exists)
         self.btn_create_am_sample.setEnabled(not am_exists)
         self.btn_integrate_am.setEnabled(
             am_exists
-            and parent_kind == "WS"
-            and not am_integrated
+            and parent_kind in ("WS", "UD")
+            and am_kind_supported
+            and not am_kind_linked
         )
         self.btn_integrate_am_sample.setEnabled(
             am_exists
-            and parent_kind == "WS"
-            and not am_integrated
+            and parent_kind in ("WS", "UD")
+            and am_kind_supported
+            and not am_kind_linked
         )
         self.btn_update_am.setEnabled(
             am_exists and self._needs_update(str((am_row or {}).get("version") or ""))
@@ -687,6 +715,36 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
         )
         self.btn_cm_qgis.setEnabled(cm_exists)
         self.btn_delete_cm.setEnabled(cm_exists)
+
+        self.btn_cmms_create.setEnabled(not cmms_exists)
+        self.btn_cmms_update.setEnabled(
+            cmms_exists and self._needs_update(str((cmms_row or {}).get("version") or ""))
+        )
+        self.btn_cmms_integrate.setEnabled(
+            has_network_parent
+            and cmms_exists
+            and not admin_catalog.parent_satellite_linked(
+                self._inventory_rows, parent, "cmms"
+            )
+        )
+        self.btn_cmms_delete.setEnabled(cmms_exists)
+
+        self.btn_publi_create.setEnabled(not publi_exists)
+        self.btn_publi_update.setEnabled(
+            publi_exists and self._needs_update(str((publi_row or {}).get("version") or ""))
+        )
+        self.btn_publi_integrate.setEnabled(
+            publi_exists
+            and bool(parent)
+            and bool(parent_kind)
+            and parent_kind != "PUBLI"
+        )
+        self.btn_publi_delete.setEnabled(publi_exists)
+        if getattr(self, "_publi_busy", False):
+            self.btn_publi_create.setEnabled(False)
+            self.btn_publi_update.setEnabled(False)
+            self.btn_publi_integrate.setEnabled(False)
+            self.btn_publi_delete.setEnabled(False)
 
         self.btn_i18n_create.setEnabled(not i18n_exists)
         self.btn_i18n_delete.setEnabled(i18n_exists)
@@ -747,9 +805,21 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
 
     def _integrate_am(self) -> None:
         parent, parent_type = self._parent_context()
-        if not parent or parent_type != "WS":
-            msg = "Select a WS anchor in the network table."
+        if not parent or parent_type not in ("WS", "UD"):
+            msg = "Select a WS or UD anchor in the network table."
             tools_qt.show_info_box(msg)
+            return
+        if not admin_catalog.am_parent_kind_supported(
+            getattr(self.admin, "sql_dir", "") or "", parent_type
+        ):
+            msg = "AM integration for {0} is not available yet."
+            tools_qt.show_info_box(msg, msg_params=(parent_type,))
+            return
+        if admin_catalog.am_kind_is_linked(
+            self._satellite_row(kind="AM"), self._inventory_rows, parent_type
+        ):
+            msg = "AM is already linked to a {0} schema."
+            tools_qt.show_info_box(msg, msg_params=(parent_type,))
             return
         self.admin._integrate_am_schema(
             profile="integrate",
@@ -759,9 +829,21 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
 
     def _integrate_am_sample(self) -> None:
         parent, parent_type = self._parent_context()
-        if not parent or parent_type != "WS":
-            msg = "Select a WS anchor in the network table."
+        if not parent or parent_type not in ("WS", "UD"):
+            msg = "Select a WS or UD anchor in the network table."
             tools_qt.show_info_box(msg)
+            return
+        if not admin_catalog.am_parent_kind_supported(
+            getattr(self.admin, "sql_dir", "") or "", parent_type
+        ):
+            msg = "AM integration for {0} is not available yet."
+            tools_qt.show_info_box(msg, msg_params=(parent_type,))
+            return
+        if admin_catalog.am_kind_is_linked(
+            self._satellite_row(kind="AM"), self._inventory_rows, parent_type
+        ):
+            msg = "AM is already linked to a {0} schema."
+            tools_qt.show_info_box(msg, msg_params=(parent_type,))
             return
         self.admin._integrate_am_schema(
             profile="integrate_sample",
@@ -821,6 +903,87 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
         cm_row = self._satellite_row(kind="CM")
         schema_name = str((cm_row or {}).get("schema") or admin_catalog.find_cm_schema() or "cm")
         self._delete_other_schema(schema_name)
+
+    def _create_cmms(self) -> None:
+        parent = self._selected_network_parent or None
+        self.admin._create_cmms_schema(parent_schema=parent)
+
+    def _integrate_cmms(self) -> None:
+        parent, parent_type = self._parent_context()
+        if not parent:
+            msg = "Select a WS or UD anchor in the network table."
+            tools_qt.show_info_box(msg)
+            return
+        self.admin._integrate_cmms_schema(
+            parent_schema=parent,
+            parent_type=parent_type.lower(),
+        )
+
+    def _update_cmms(self) -> None:
+        parent, parent_type = self._parent_context()
+        self.admin._update_cmms(
+            parent_schema=parent,
+            parent_type=parent_type.lower(),
+        )
+
+    def _delete_cmms(self) -> None:
+        self._delete_other_schema("cmms")
+
+    def _format_publi_info(self, row: dict) -> str:
+        text = self._format_satellite_dates(row)
+        linked = [
+            str(item.get("schema") or "")
+            for item in self._inventory_rows
+            if str(item.get("kind") or "").upper() not in ("", "PUBLI")
+            and admin_catalog.parent_satellite_linked(
+                self._inventory_rows, str(item.get("schema") or ""), "publi"
+            )
+        ]
+        if not linked:
+            return text
+        msg = "Linked"
+        return f"{text} · {tools_qt.tr(msg)}: {', '.join(linked)}"
+
+    def _create_publi(self) -> None:
+        parent = self._selected_network_parent or None
+        self.admin._create_publi_schema(parent_schema=parent)
+
+    def _integrate_publi(self) -> None:
+        parent, parent_type = self._parent_context()
+        if not parent or not parent_type or parent_type == "PUBLI":
+            msg = "Select a schema in the table."
+            tools_qt.show_info_box(msg)
+            return
+        self.admin._integrate_publi_schema(parent, parent_type.lower())
+
+    def _set_publi_busy(self, busy: bool) -> None:
+        """Indeterminate bar until the task reports a percentage."""
+        self._publi_busy = busy
+        if busy:
+            for name in ("btn_publi_create", "btn_publi_update", "btn_publi_integrate", "btn_publi_delete"):
+                btn = getattr(self, name, None)
+                if btn is not None:
+                    btn.setEnabled(False)
+        bar = getattr(self, "pbar_publi", None)
+        if bar is not None:
+            bar.setVisible(busy)
+            if busy:
+                bar.setRange(0, 0)
+        if not busy:
+            self._update_action_state()
+
+    def _on_publi_progress(self, value) -> None:
+        bar = getattr(self, "pbar_publi", None)
+        if bar is None:
+            return
+        bar.setRange(0, 100)
+        bar.setValue(max(0, min(100, int(value))))
+
+    def _update_publi(self) -> None:
+        self.admin._update_publi()
+
+    def _delete_publi(self) -> None:
+        self._delete_other_schema("publi")
 
     def _activate_audit(self) -> None:
         parent, parent_type = self._parent_context()

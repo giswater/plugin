@@ -105,6 +105,8 @@ v_step_dscenario boolean;
 v_macroexpl text;
 v_pd80 NUMERIC;
 v_update_inventory boolean = FALSE;
+v_impervaddfactor NUMERIC;
+
 
 
 BEGIN
@@ -119,8 +121,8 @@ BEGIN
 	v_mode:= (p_data ->'data'->'parameters'->'calculation'->>'mode')::text;
 	v_sourcetables:= (((p_data ->>'data')::json->>'parameters')::json->>'sourceTables')::text;
 	v_update_inventory:= (p_data ->'data'->'parameters'->'calculation'->>'updateInventory')::boolean;
+	v_impervaddfactor:= COALESCE((p_data ->'data'->'parameters'->'calculation'->>'impervAddFactor')::numeric,1);
 
-	
 	v_step_dscenario := (p_data -> 'data' -> 'parameters' -> 'dscenario' ->> 'active')::boolean;
 	v_inflows_dscenario := (p_data ->'data'-> 'parameters' -> 'dscenario' ->> 'inflowsDscenarioRootName')::text;
 
@@ -275,12 +277,12 @@ BEGIN
 			
 			-- imperv area 
 			execute '
-			update cso_inp_system_subc t set imperv_area = a.imperv, thyssen_plv_area = a.area_thy, mean_coef_runoff = a.c_val from (
+			update cso_inp_system_subc t set imperv_area = a.imperv*'||v_impervaddfactor||', thyssen_plv_area = a.area_thy, mean_coef_runoff = a.c_val from (
 				SELECT drainzone_id, sum(st_area(the_geom) * c_value) as imperv, sum(st_area(the_geom)) as area_thy, sum(st_area(the_geom) * c_value)/sum(st_area(the_geom)) as c_val
 				FROM cso_subc_wwf_all group by drainzone_id
 			)a where t.drainzone_id = a.drainzone_id and t.drainzone_id in ('||v_drainzone_array||');
 			';
-			
+		
 			-- sum of demand (L/s) from sewage thyssen group by drainzone 
 			execute '
 			update cso_inp_system_subc s set demand = a.consumo from (
@@ -440,7 +442,7 @@ BEGIN
 				IF v_calib_imperv_area > 0 THEN				
 					update cso_out_vol
 					set vol_total = round((vol_residual + vol_rainfall)::NUMERIC, 3),
-					vol_runoff = round((vol_rainfall * v_calib_imperv_area / rec_drainzone.thyssen_plv_area)::NUMERIC, 3)
+					vol_runoff = round((vol_rainfall * v_calib_imperv_area*'||v_impervaddfactor||'/ rec_drainzone.thyssen_plv_area)::NUMERIC, 3)
 					where node_id = rec_drainzone.node_id and rf_name = rec_rainfall.rf_name and rf_tstep=rec_rainfall.rf_tstep;
 				ELSE 
 					update cso_out_vol
