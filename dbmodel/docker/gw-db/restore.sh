@@ -42,9 +42,10 @@ while read -r schema; do
   fi
   schema_roles=1
   psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v schema="$schema" <<'SQL'
+SET gw.restore_schema TO :'schema';
 DO $$
 DECLARE
-  v_role text := 'role_' || :'schema';
+  v_role text := 'role_' || current_setting('gw.restore_schema');
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_role) THEN
     EXECUTE format(
