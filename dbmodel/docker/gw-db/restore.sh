@@ -31,6 +31,39 @@ psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "GRANT role_bas
 psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "GRANT role_epa TO role_plan;"
 psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "GRANT role_admin TO role_system;"
 
+# pg_dump stores ACLs but not CREATE ROLE. init.sql grants the schema to role_<schema>.
+DUMP=/docker-entrypoint-initdb.d/10-gw_db.dump
+schema_roles=0
+while read -r schema; do
+  schema="${schema#\"}"
+  schema="${schema%\"}"
+  if [[ -z "$schema" || "$schema" == "-" ]]; then
+    continue
+  fi
+  schema_roles=1
+  psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v schema="$schema" <<'SQL'
+DO $$
+DECLARE
+  v_role text := 'role_' || :'schema';
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_role) THEN
+    EXECUTE format(
+      'CREATE ROLE %I NOSUPERUSER INHERIT NOCREATEDB NOCREATEROLE NOREPLICATION',
+      v_role
+    );
+  END IF;
+  IF NOT pg_has_role('role_system', v_role, 'member') THEN
+    EXECUTE format('GRANT %I TO role_system', v_role);
+  END IF;
+END
+$$;
+SQL
+done < <(pg_restore -l "$DUMP" | awk '$4 == "SCHEMA" { print $6 }')
+if [[ "$schema_roles" -eq 0 ]]; then
+  echo "error: no SCHEMA entry in ${DUMP}" >&2
+  exit 1
+fi
+
 # Allow TCP connections for tests.
 psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "ALTER SYSTEM SET listen_addresses = '*';"
 echo "host all all 0.0.0.0/0 scram-sha-256" >> "$PGDATA/pg_hba.conf"

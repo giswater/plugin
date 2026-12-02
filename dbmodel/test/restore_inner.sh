@@ -27,6 +27,15 @@ gw_psql -d gw_db -c "GRANT role_edit TO role_epa;" 2>/dev/null || true
 gw_psql -d gw_db -c "GRANT role_basic TO role_om;" 2>/dev/null || true
 gw_psql -d gw_db -c "GRANT role_epa TO role_plan;" 2>/dev/null || true
 gw_psql -d gw_db -c "GRANT role_admin TO role_system;" 2>/dev/null || true
+gw_psql -d gw_db -c "DO \$\$ BEGIN
+  BEGIN
+    CREATE ROLE role_${SCHEMA} NOSUPERUSER INHERIT NOCREATEDB NOCREATEROLE NOREPLICATION;
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END;
+  IF NOT pg_has_role('role_system', 'role_${SCHEMA}', 'member') THEN
+    GRANT role_${SCHEMA} TO role_system;
+  END IF;
+END \$\$;"
 
 echo "==> pg_restore schema ${SCHEMA} from ${GW_SCHEMA_DUMP}"
 gw_psql -d gw_db -c "DROP SCHEMA IF EXISTS \"${SCHEMA}\" CASCADE;"
