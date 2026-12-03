@@ -1,0 +1,1 @@
+- Change feature type Catalog id uses the same editable combo and popup filter as Replace feature. `config_form_fields.widgettype` is `combo`. `dv_querytext` stays set because `chk_widgets_requires_dv_querytext` rejects a null query. `gw_fct_getchangefeaturetype` keeps the catalog query and skips the generic combo repair for `featurecat_id`, which aborted the form.
