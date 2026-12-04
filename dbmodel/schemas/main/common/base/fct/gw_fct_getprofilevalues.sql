@@ -118,6 +118,7 @@ DECLARE
 	v_y2 text;
 	v_omunit_id text;
 	--temp_anl_node
+	v_top_elev text;
 	v_ymax text;
 	v_node_elev text;
 
@@ -480,12 +481,14 @@ BEGIN
 
 		-- insert nodes-node on temp_anl_node table
 		IF v_project_type = 'UD' THEN
-			v_ymax := 'n.sys_ymax';
-			v_node_elev := 'n.sys_elev';
+			v_top_elev := 'COALESCE(n.custom_top_elev, n.top_elev)';
+			v_ymax := 'COALESCE(COALESCE(n.custom_top_elev, n.top_elev) - COALESCE(n.custom_elev, n.elev), n.ymax)';
+			v_node_elev := 'COALESCE(n.custom_elev, n.elev)';
 
 		ELSIF v_project_type = 'WS' THEN
+			v_top_elev := 'COALESCE(n.custom_top_elev, n.top_elev)';
 			v_ymax := 'n.depth';
-			v_node_elev := 'n.sys_top_elev - n.depth';
+			v_node_elev := 'COALESCE(n.custom_top_elev, n.top_elev) - n.depth';
 
 		END IF;
 
@@ -494,6 +497,7 @@ BEGIN
 			INSERT INTO temp_anl_node (
 				node_id,
 				code,
+				surface_type,
 				nodecat_id,
 				top_elev,
 				ymax,
@@ -507,8 +511,9 @@ BEGIN
 			SELECT
 				n.node_id,
 				n.code,
+				CASE WHEN cfn.isprofilesurface IS FALSE THEN 'BOTTOM' ELSE 'TOP' END AS surface_type,
 				n.nodecat_id,
-				n.sys_top_elev AS top_elev,
+				%s AS top_elev,
 				%s AS ymax,
 				%s AS elev,
 				n.arc_id,
@@ -517,20 +522,17 @@ BEGIN
 				n.expl_id,
 				n.the_geom
 			FROM temp_pgr_dijkstra d
-			JOIN ve_node n ON d.node = n.node_id
+			JOIN node n ON d.node = n.node_id
+			JOIN vf_node vfn ON vfn.node_id = n.node_id
+			JOIN cat_node cn ON n.nodecat_id = cn.id
+			JOIN cat_feature_node cfn ON cn.node_type = cfn.id
 			WHERE d.edge <> -1
 			ORDER BY d.seq;
 		$sql$,
+			v_top_elev,
 			v_ymax,
 			v_node_elev
 		);
-
-		-- update surface type
-		UPDATE temp_anl_node t
-		SET surface_type = CASE WHEN cfn.isprofilesurface IS FALSE THEN 'BOTTOM' ELSE 'TOP' END
-		FROM cat_node cn
-		JOIN cat_feature_node cfn ON cn.node_type = cfn.id
-		WHERE cn.id = t.nodecat_id;
 
 		-- UPDATE data_type for nodes with top_elev and elev values (nodes with no elevation data will be INTERPOLATED)
 		UPDATE temp_anl_node SET data_type = 'REAL' WHERE top_elev IS NOT NULL AND elev IS NOT NULL;
@@ -659,7 +661,7 @@ BEGIN
 		UPDATE temp_anl_node SET descript =
 			CASE WHEN descript IS NULL OR descript = '{}' THEN '{' ELSE left(descript, -1) || ', ' END
 			|| substr(json_build_object(
-				'code', code,
+				'code', COALESCE(code, node_id::varchar),
 				'top_elev', COALESCE(to_json(top_elev::float8), to_json('None'::text)),
 				'ymax', COALESCE(to_json(ymax::float8), to_json('None'::text)),
 				'elev', COALESCE(to_json(elev::float8), to_json('None'::text)),
