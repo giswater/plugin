@@ -838,6 +838,13 @@ UPDATE sys_message AS t SET error_message = v.error_message, hint_message = v.hi
     (4786, 'merge psectors', NULL),
     (4788, 'REPLACE FEATURE ON PSECTOR', NULL),
     (4790, 'Proportional cost of connec connections (pjoint cost)', NULL),
-    (4792, 'Proportional cost of gully connections (pjoint cost)', NULL)
+    (4792, 'Proportional cost of gully connections (pjoint cost)', NULL),
+    (4794, 'This review does not exist.', 'Refresh the list and open it again.'),
+    (4796, 'This review is no longer pending.', 'It was already accepted or rejected.'),
+    (4798, 'The feature for this review was not found.', 'It may have been deleted or it is outside the exploitation selector.'),
+    (4800, 'Column %column% is not a column of this feature.', 'Propose only columns that exist on the feature.'),
+    (4802, 'The change set is empty.', 'Propose at least one column.'),
+    (4804, 'Column %column% is not part of this proposal.', 'A review can only change columns the field user proposed.'),
+    (4806, 'Accepting or rejecting a review requires the edit role.', 'Sign in as a user with role_edit.')
 ) AS v(id, error_message, hint_message)
 WHERE t.id = v.id;

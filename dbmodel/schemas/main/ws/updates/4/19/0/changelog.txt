@@ -1,0 +1,1 @@
+- Add `v_ui_feature_edit_request`, joining `feature_edit_request` to `ve_node`, `ve_arc`, `ve_connec` and `ve_link`, including `review_changes` (#982).
