@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Document created from an element's relations tab is now linked to it automatically
+  on save, instead of requiring an extra step on a tab that starts disabled (giswater/plugin#1014)
+
 ### Added
 
 - Go2EPA dialog can set the result description (`rpt_cat_result.descript`) at creation time.
