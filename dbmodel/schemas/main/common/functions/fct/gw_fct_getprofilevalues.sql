@@ -295,10 +295,10 @@ BEGIN
 	FROM config_param_system WHERE parameter = 'om_profile_nonpriority_statetype';
 
 	IF v_nonpriority_statetype IS NULL or v_nonpriority_statetype='' THEN
-		 v_cost_string = 'gis_length::float/2 ';
+		 v_cost_string = 'st_length2d(a.the_geom)::numeric(12,2) / 2';
 	ELSE
 		v_cost_string := format(
-			'CASE WHEN state_type = %s THEN -1 ELSE gis_length::float/2 END',
+			'CASE WHEN a.state_type = %s THEN -1 ELSE st_length2d(a.the_geom)::numeric(12,2) / 2 END',
 			v_nonpriority_statetype::integer
 		);
 	END IF;
@@ -347,16 +347,18 @@ BEGIN
 				a.node_1 AS source,
 				a.arc_id AS target,
 				(%s) AS cost
-			FROM ve_arc a
-			WHERE a.node_1 IS NOT NULL AND a.node_2 IS NOT NULL
+			FROM vf_arc va
+			JOIN arc a ON va.arc_id = a.arc_id
+			JOIN node n1 ON a.node_1 = n1.node_id
 			UNION ALL
 			SELECT
 				a.arc_id * 2 + 1 AS id,
 				a.node_2 AS source,
 				a.arc_id AS target,
 				(%s) AS cost
-			FROM ve_arc a
-			WHERE a.node_1 IS NOT NULL AND a.node_2 IS NOT NULL
+			FROM vf_arc va
+			JOIN arc a ON va.arc_id = a.arc_id
+			JOIN node n2 ON a.node_2 = n2.node_id
 		$sql$, v_cost_string, v_cost_string);
 
 		INSERT INTO temp_pgr_dijkstra (seq, path_id, path_seq, start_vid, end_vid, node, edge, cost, agg_cost, route_agg_cost)
