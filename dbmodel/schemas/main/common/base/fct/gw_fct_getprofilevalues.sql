@@ -110,15 +110,12 @@ DECLARE
 	v_slope text;
 	v_elev1 text;
 	v_elev2 text;
-	v_node_top_elev1 text;
-	v_node_top_elev2 text;
 	v_z1 text;
 	v_z2 text;
 	v_y1 text;
 	v_y2 text;
 	v_omunit_id text;
 	--temp_anl_node
-	v_top_elev text;
 	v_ymax text;
 	v_node_elev text;
 
@@ -135,7 +132,7 @@ DECLARE
 	v_nonpriority_statetype text;
 	v_cost_string text;
 	v_last_dist float;
-	v_last_nid integer;
+	v_last_id integer;
 	v_last_surfacetype text;
 
 	v_disconnected integer[];
@@ -252,8 +249,6 @@ BEGIN
 		y2 numeric(12,3),
 		elev1 numeric(12,3),
 		elev2 numeric(12,3),
-		top_elev1 numeric(12,3),
-		top_elev2 numeric(12,3),
 		expl_id integer,
 		omunit_id integer,
 		the_geom geometry(LineString, SRID_VALUE),
@@ -376,8 +371,6 @@ BEGIN
 			v_y2 := 'a.sys_y2';
 			v_elev1 := 'a.sys_elev1';
 			v_elev2 := 'a.sys_elev2';
-			v_node_top_elev1 := 'a.node_sys_top_elev_1';
-			v_node_top_elev2 := 'a.node_sys_top_elev_2';
 			v_omunit_id := 'a.omunit_id';
 
 		ELSIF v_project_type = 'WS' THEN
@@ -389,8 +382,6 @@ BEGIN
 			v_y2 := 'a.depth2';
 			v_elev1 := 'a.elevation1 - a.depth1';
 			v_elev2 := 'a.elevation2 - a.depth2';
-			v_node_top_elev1 := 'a.elevation1';
-			v_node_top_elev2 := 'a.elevation2';
 			v_omunit_id := 'NULL';
 
 		END IF;
@@ -425,8 +416,6 @@ BEGIN
 				y2,
 				elev1,
 				elev2,
-				top_elev1,
-				top_elev2,
 				omunit_id
 			)
 			SELECT
@@ -448,8 +437,6 @@ BEGIN
 				%s AS y2,
 				%s AS elev1,
 				%s AS elev2,
-				%s AS top_elev1,
-				%s AS top_elev2,
 				%s AS omunit_id
 			FROM dijkstra d
 			JOIN ve_arc a ON d.node = a.arc_id;
@@ -462,8 +449,6 @@ BEGIN
 			v_y2,
 			v_elev1,
 			v_elev2,
-			v_node_top_elev1,
-			v_node_top_elev2,
 			v_omunit_id
 		);
 
@@ -473,22 +458,23 @@ BEGIN
 			z1 = z2,               z2 = z1,
 			y1 = y2,               y2 = y1,
 			elev1 = elev2,         elev2 = elev1,
-			top_elev1 = top_elev2, top_elev2 = top_elev1,
 			slope = -slope,
 			the_geom = ST_Reverse(the_geom)
 		WHERE reversed;
 
-		-- UPDATE data_type for arcs with slope values (slope is null for arcs with no elevation data)
-		UPDATE temp_anl_arc SET data_type = 'SLOPE-REAL' WHERE slope IS NOT NULL;
+		-- set data_type for arcs: real slope or to be estimated
+		UPDATE temp_anl_arc SET
+			data_type = CASE
+				WHEN slope IS NOT NULL THEN 'SLOPE-REAL'
+				ELSE 'SLOPE-ESTIMATED'
+		END;
 
 		-- insert nodes-node on temp_anl_node table
 		IF v_project_type = 'UD' THEN
-			v_top_elev := 'COALESCE(n.custom_top_elev, n.top_elev)';
 			v_ymax := 'COALESCE(COALESCE(n.custom_top_elev, n.top_elev) - COALESCE(n.custom_elev, n.elev), n.ymax)';
 			v_node_elev := 'COALESCE(n.custom_elev, n.elev)';
 
 		ELSIF v_project_type = 'WS' THEN
-			v_top_elev := 'COALESCE(n.custom_top_elev, n.top_elev)';
 			v_ymax := 'n.depth';
 			v_node_elev := 'COALESCE(n.custom_top_elev, n.top_elev) - n.depth';
 
@@ -515,7 +501,7 @@ BEGIN
 				n.code,
 				CASE WHEN cfn.isprofilesurface IS FALSE THEN 'BOTTOM' ELSE 'TOP' END AS surface_type,
 				n.nodecat_id,
-				%s AS top_elev,
+				COALESCE(n.custom_top_elev, n.top_elev) AS top_elev,
 				%s AS ymax,
 				%s AS elev,
 				n.arc_id,
@@ -524,14 +510,13 @@ BEGIN
 				n.expl_id,
 				n.the_geom
 			FROM temp_pgr_dijkstra d
-			JOIN node n ON d.node = n.node_id
-			JOIN vf_node vfn ON vfn.node_id = n.node_id
+			JOIN vf_node vfn  ON d.node = vfn.node_id
+			JOIN node n ON n.node_id = vfn.node_id
 			JOIN cat_node cn ON n.nodecat_id = cn.id
 			JOIN cat_feature_node cfn ON cn.node_type = cfn.id
 			WHERE d.edge <> -1
 			ORDER BY d.seq;
 		$sql$,
-			v_top_elev,
 			v_ymax,
 			v_node_elev
 		);
@@ -575,7 +560,7 @@ BEGIN
 					CASE WHEN l.exit_topelev IS NOT NULL AND l.exit_elev IS NOT NULL THEN 'REAL'
 					ELSE 'INTERPOLATED'
 					END AS data_type,
-					COALESCE(l.exit_topelev, ta.top_elev1 - p.locate * (ta.top_elev1 - ta.top_elev2))::numeric(12,3) AS top_elev,
+					COALESCE(l.exit_topelev, tn1.top_elev - p.locate * (tn1.top_elev - tn2.top_elev))::numeric(12,3) AS top_elev,
 					COALESCE(l.exit_elev, ta.elev1 - p.locate * (ta.elev1 - ta.elev2))::numeric(12,3) AS elev,
 					p.locate,
 					ta.total_length,
@@ -583,6 +568,8 @@ BEGIN
 					ta.arc_id
 				FROM temp_link l
 				JOIN temp_anl_arc ta ON ta.arc_id = l.exit_id
+				JOIN temp_anl_node tn1 ON tn1.node_id = ta.node_1
+				JOIN temp_anl_node tn2 ON tn2.node_id = ta.node_2
 				JOIN LATERAL (
 					SELECT ST_LineLocatePoint(ta.the_geom, l.the_geom_endpoint) AS locate
 				) p ON TRUE
@@ -591,31 +578,31 @@ BEGIN
 
 			-- delete links overlaped with nodes using the user's parameter
 			-- initNode
-			SELECT node_id, surface_type, 0
-			INTO v_last_nid, v_last_surfacetype, v_last_dist
+			SELECT id, surface_type, 0
+			INTO v_last_id, v_last_surfacetype, v_last_dist
 			FROM temp_anl_node
 			WHERE total_distance = 0;
 
-			-- start with the second node_id from temp_anl_node
+			-- start with the second id from temp_anl_node
 			FOR object_rec IN
-				SELECT node_id, surface_type, total_distance
+				SELECT id, surface_type, total_distance
 				FROM temp_anl_node
 				WHERE total_distance > 0
-				ORDER BY total_distance
+				ORDER BY total_distance, id
 			LOOP
 				IF object_rec.surface_type = 'VNODE' THEN
 					IF object_rec.total_distance < (v_last_dist + v_linksdistance) THEN
-						DELETE FROM temp_anl_node WHERE node_id = object_rec.node_id;
+						DELETE FROM temp_anl_node WHERE id = object_rec.id;
 					ELSE
-						v_last_nid := object_rec.node_id;
+						v_last_id := object_rec.id;
 						v_last_surfacetype:= object_rec.surface_type;
 						v_last_dist := object_rec.total_distance;
 					END IF;
-				ELSE -- object_rec.node_id - NODE REAL
+				ELSE -- object_rec.id - NODE REAL
 					IF v_last_surfacetype = 'VNODE' AND v_last_dist > (object_rec.total_distance - v_linksdistance) THEN
-						DELETE FROM temp_anl_node WHERE node_id = v_last_nid;
+						DELETE FROM temp_anl_node WHERE id = v_last_id;
 					END IF;
-					v_last_nid := object_rec.node_id;
+					v_last_id := object_rec.id;
 					v_last_surfacetype:= object_rec.surface_type;
 					v_last_dist := object_rec.total_distance;
 				END IF;
@@ -728,24 +715,21 @@ BEGIN
 		-- update arc table with estimated values for slope of the interpolated nodes
 		UPDATE temp_anl_arc a SET
 			elev1 = COALESCE(a.elev1, n.elev + a.z1),
-			top_elev1 = COALESCE(a.top_elev1, n.top_elev)
+			y1 = COALESCE(a.y1, n.top_elev - (n.elev + a.z1))
 		FROM temp_anl_node n
 		WHERE n.node_id = a.node_1
 		AND a.slope IS NULL;
 		
 		UPDATE temp_anl_arc a SET
 			elev2 = COALESCE(a.elev2, n.elev + a.z2),
-			top_elev2 = COALESCE(a.top_elev2, n.top_elev)
+			y2 = COALESCE(a.y2, n.top_elev - (n.elev + a.z2))
 		FROM temp_anl_node n
 		WHERE n.node_id = a.node_2
 		AND a.slope IS NULL;
 
-		-- recalculate depths and slope on estimated arcs
+		-- calculate slope on estimated arcs
 		UPDATE temp_anl_arc SET
-			y1 = top_elev1 - elev1,
-			y2 = top_elev2 - elev2,
-			slope = (elev1 - elev2)/length,
-			data_type = 'SLOPE-ESTIMATED'
+			slope = (elev1 - elev2)/length
 		WHERE slope IS NULL AND (elev1 IS NOT NULL AND elev2 IS NOT NULL);
 
 		-- get profile dimensions
@@ -845,7 +829,6 @@ BEGIN
 		UPDATE temp_anl_arc SET
 			cat_geom1 = cat_geom1*v_vs,
 			elev1 = elev1*v_vs, elev2 = elev2*v_vs,
-			top_elev1 = top_elev1*v_vs, top_elev2 = top_elev2*v_vs,
 			y1 = y1*v_vs, y2 = y2*v_vs,
 			z1 = z1*v_vs, z2 = z2*v_vs,
 			length = length*v_hs,
@@ -862,10 +845,10 @@ BEGIN
 		-- recover values from temp table into response (filtering by spacing certain distance of length in order to not collapse profile)
 		IF v_project_type = 'UD' THEN
 			SELECT array_to_json(array_agg(row_to_json(row))) INTO v_arc
-			FROM (SELECT arc_id, data_type, reversed, descript, cat_geom1, length, z1, z2, y1, y2, elev1, elev2, top_elev1, top_elev2, node_1, node_2, omunit_id FROM temp_anl_arc ORDER BY total_length) row;
+			FROM (SELECT arc_id, data_type, reversed, descript, cat_geom1, length, z1, z2, y1, y2, elev1, elev2, node_1, node_2, omunit_id FROM temp_anl_arc ORDER BY total_length) row;
 		ELSE
 			SELECT array_to_json(array_agg(row_to_json(row))) INTO v_arc
-			FROM (SELECT arc_id, data_type, reversed, descript, cat_geom1, length, z1, z2, y1, y2, elev1, elev2, top_elev1, top_elev2, node_1, node_2 FROM temp_anl_arc ORDER BY total_length) row;
+			FROM (SELECT arc_id, data_type, reversed, descript, cat_geom1, length, z1, z2, y1, y2, elev1, elev2, node_1, node_2 FROM temp_anl_arc ORDER BY total_length) row;
 		END IF;
 
 		SELECT array_to_json(array_agg(row_to_json(row))) INTO v_node
