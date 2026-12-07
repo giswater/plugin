@@ -1,0 +1,3 @@
+- Seed a default "Visit" `om_visit_cat` row when the catalog has no active row,
+  so the Add Visit dialog always has a usable category on a real (non-sample)
+  project (giswater/plugin#1018).
