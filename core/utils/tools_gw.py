@@ -5531,30 +5531,32 @@ def manage_json_return(json_result, sql, rubber_band=None, i=None):  # noqa: C90
                     extras = f'"style_id":"{style_id}", "layername":"{layer_name}"'
                     body = create_body(extras=extras)
                     style = execute_procedure('gw_fct_getstyle', body)
-                    if not style.get('body').get('styles'):
+                    styles = ((style or {}).get('body') or {}).get('styles')
+                    if not styles:
                         extras = f'"style_id":"{style_id}", "layername":"{key}"'
                         body = create_body(extras=extras)
                         style = execute_procedure('gw_fct_getstyle', body)
-                    if style is None or style.get('status') == 'Failed':
-                        return
-                    if 'styles' in style['body']:
-                        for style_name, qml in style['body']['styles'].items():
-                            if qml is None:
-                                continue
+                        styles = ((style or {}).get('body') or {}).get('styles')
+                    # A broken Graphconfig QML must not drop point_invalid / line_invalid.
+                    if not styles:
+                        continue
+                    for style_name, qml in styles.items():
+                        if qml is None:
+                            continue
 
-                            valid_qml, error_message = validate_qml(qml)
-                            if not valid_qml:
-                                msg = "The QML file is invalid."
-                                tools_qgis.show_warning(msg, parameter=error_message)
-                            else:
-                                style_manager = v_layer.styleManager()
+                        valid_qml, error_message = validate_qml(qml)
+                        if not valid_qml:
+                            msg = "The QML file is invalid."
+                            tools_qgis.show_warning(msg, parameter=error_message)
+                        else:
+                            style_manager = v_layer.styleManager()
 
-                                default_style_name = tools_qt.tr('default', context_name='QgsMapLayerStyleManager')
-                                # add style with new name
-                                style_manager.renameStyle(default_style_name, style_name)
-                                # set new style as current
-                                style_manager.setCurrentStyle(style_name)
-                                tools_qgis.create_qml(v_layer, qml)
+                            default_style_name = tools_qt.tr('default', context_name='QgsMapLayerStyleManager')
+                            # add style with new name
+                            style_manager.renameStyle(default_style_name, style_name)
+                            # set new style as current
+                            style_manager.setCurrentStyle(style_name)
+                            tools_qgis.create_qml(v_layer, qml)
 
                     # Restore actual custom properties
                     for cp_key, cp_value in custom_properties.items():
@@ -6068,7 +6070,11 @@ def manage_layer_manager(json_result, sql=None):
                     else:
                         group = "GW Layers"
                     add_layer_database(layer_name, the_geom, field_id, group=group, alias=lyr.get(layer_name).get('alias'))
-                tools_qgis.set_layer_visible(layer)
+                    layer = tools_qgis.get_layer_by_tablename(layer_name)
+                if layer:
+                    tools_qgis.set_layer_visible(layer)
+                    # Commit already wrote the polygons; a layer already in the project keeps the old cache.
+                    tools_qgis.set_layer_index(layer_name)
 
         # force reload dataProvider in order to reindex.
         if 'index' in layermanager:
