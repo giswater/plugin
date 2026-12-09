@@ -219,7 +219,7 @@ BEGIN
             INTO field_value;
         END IF;
 
-        IF (aux_json->>'widgettype')='combo' THEN
+        IF (aux_json->>'widgettype')='combo' AND (aux_json->>'columnname') <> 'featurecat_id' THEN
             --check if selected id is on combo list
             IF field_value::text not in  (select a from json_array_elements_text(json_extract_path(v_fields_array[array_index],'comboIds'))a) AND field_value IS NOT null and v_new_featurecat_exist is false then
             	--find dvquerytext for combo

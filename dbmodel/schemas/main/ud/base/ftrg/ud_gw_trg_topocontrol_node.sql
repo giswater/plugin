@@ -353,8 +353,17 @@ BEGIN
 				OR NEW.ymax IS DISTINCT FROM OLD.ymax
 				OR NEW.elev IS DISTINCT FROM OLD.elev
 			) THEN
+				-- Mode 0: ymax drives. Clearing it drops the invert so the NULL sticks.
+				-- Mode 1 keeps elev and refills ymax from it.
 				IF v_node_topelev_autoupdate = 0 THEN
-					IF NEW.ymax IS NOT NULL THEN
+					IF NEW.ymax IS DISTINCT FROM OLD.ymax
+						AND NEW.ymax IS NULL
+						AND NEW.elev IS NOT DISTINCT FROM OLD.elev
+						AND NEW.custom_elev IS NOT DISTINCT FROM OLD.custom_elev
+					THEN
+						NEW.elev := NULL;
+						NEW.custom_elev := NULL;
+					ELSIF NEW.ymax IS NOT NULL THEN
 						NEW.elev := v_sys_top_elev - NEW.ymax;
 					ELSIF NEW.elev IS NOT NULL THEN
 						NEW.ymax := v_sys_top_elev - NEW.elev;
@@ -366,9 +375,9 @@ BEGIN
 						NEW.elev := v_sys_top_elev - NEW.ymax;
 					END IF;
 				END IF;
-				UPDATE node SET ymax = NEW.ymax, elev = NEW.elev
+				UPDATE node SET ymax = NEW.ymax, elev = NEW.elev, custom_elev = NEW.custom_elev
 				WHERE node_id = NEW.node_id
-				AND (ymax IS DISTINCT FROM NEW.ymax OR elev IS DISTINCT FROM NEW.elev);
+				AND (ymax IS DISTINCT FROM NEW.ymax OR elev IS DISTINCT FROM NEW.elev OR custom_elev IS DISTINCT FROM NEW.custom_elev);
 			END IF;
 
 			-- looking for nodes

@@ -23,10 +23,23 @@ _key text;
 _value text;
 v_data_type text;
 exists_in_foreign_table boolean;
+v_disable_arc_fkarray boolean := false;
 
 BEGIN
 
 	EXECUTE 'SET search_path TO '||quote_literal(TG_TABLE_SCHEMA)||', public';
+
+	SELECT COALESCE(value::boolean, false) INTO v_disable_arc_fkarray
+	FROM config_param_user
+	WHERE parameter = 'edit_disable_arc_fkarray'
+	AND cur_user = current_user;
+
+	IF TG_TABLE_NAME = 'arc' AND COALESCE(v_disable_arc_fkarray, false) THEN
+		IF TG_OP = 'DELETE' THEN
+			RETURN OLD;
+		END IF;
+		RETURN NEW;
+	END IF;
 
 	name_id_column := TG_ARGV[0];
     tables_to_search := TG_ARGV[1];

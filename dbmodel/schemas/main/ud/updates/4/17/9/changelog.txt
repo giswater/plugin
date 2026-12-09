@@ -1,0 +1,3 @@
+- Seed `edit_insert_show_elevation_from_dem` on existing users. 4.9 removed it from ud, so a new node form never filled `top_elev` from the DEM.
+- Persist `xyz_date` on insert and update of connec and gully (`gw_trg_edit_connec`, `gw_trg_edit_gully`). Node already did (#1005).
+- Split the state filter in `vf_connec`, `vf_gully` and `vf_link` so the feature `state` column is not wrapped in `COALESCE` (#1008).
