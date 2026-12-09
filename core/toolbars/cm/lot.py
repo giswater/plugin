@@ -9,7 +9,7 @@ from functools import partial
 import json
 from typing import Any, Dict, List, Optional
 
-from qgis.PyQt.QtCore import QDate, Qt, QModelIndex, QStringListModel
+from qgis.PyQt.QtCore import QDate, QItemSelection, QItemSelectionModel, QModelIndex, QStringListModel, Qt, QTimer
 from qgis.core import QgsExpression
 from qgis.PyQt.QtGui import QFont, QStandardItem, QStandardItemModel
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QActionGroup, QCheckBox,
@@ -1379,6 +1379,8 @@ class AddNewLot:
         dlg = self.dlg_resources_man
         if not hasattr(dlg, 'tbl_campaign'):
             return
+        # Corner "select all" and Ctrl+A hit every row, including ones hidden by the filter.
+        self._install_visible_select_all(dlg.tbl_campaign)
         organization_id = 3
 
         sql_users = (
@@ -1491,9 +1493,67 @@ class AddNewLot:
         item_u.setFont(font)
         combo_c.setFont(font)
 
+    def _install_visible_select_all(self, table):
+        """Corner button and Ctrl+A must not select rows hidden by the filter."""
+        if getattr(table, "_visible_select_connected", False):
+            return
+        selection = table.selectionModel()
+        if selection is None:
+            return
+        selection.selectionChanged.connect(partial(self._strip_hidden_from_selection, table))
+        table._visible_select_connected = True
+
+    def _visible_selected_rows(self, table):
+        selection = table.selectionModel()
+        if selection is None:
+            return []
+        return [idx for idx in selection.selectedRows() if not table.isRowHidden(idx.row())]
+
+    def _strip_hidden_from_selection(self, table, *_args):
+        """selectAll() includes hidden rows. Drop them after the selection signal returns."""
+        if not getattr(table, "_campaign_filter_hides_rows", False):
+            return
+        if getattr(table, "_stripping_hidden_selection", False):
+            return
+        if getattr(table, "_strip_hidden_queued", False):
+            return
+        table._strip_hidden_queued = True
+        QTimer.singleShot(0, partial(self._strip_hidden_rows_now, table))
+
+    def _strip_hidden_rows_now(self, table):
+        table._strip_hidden_queued = False
+        if not getattr(table, "_campaign_filter_hides_rows", False):
+            return
+        try:
+            selection = table.selectionModel()
+        except RuntimeError:
+            return
+        model = table.model()
+        if selection is None or model is None or model.columnCount() == 0:
+            return
+        hidden = QItemSelection()
+        last_col = model.columnCount() - 1
+        parent = QModelIndex()
+        for row in range(table.rowCount()):
+            if table.isRowHidden(row) and selection.isRowSelected(row, parent):
+                hidden.select(model.index(row, 0), model.index(row, last_col))
+        if not hidden.indexes():
+            return
+        table._stripping_hidden_selection = True
+        try:
+            selection.blockSignals(True)
+            selection.select(
+                hidden,
+                QItemSelectionModel.SelectionFlag.Deselect | QItemSelectionModel.SelectionFlag.Rows,
+            )
+        finally:
+            selection.blockSignals(False)
+            table._stripping_hidden_selection = False
+
     def _filter_campaign_selector_table(self, dlg):
         """Show/hide rows based on cmb_user and cmb_campaign filter."""
         tbl = dlg.tbl_campaign
+        any_hidden = False
         filter_user = tools_qt.get_combo_value(dlg, dlg.cmb_user, 1)
         if filter_user in (None, "", -1, "-1"):
             nf = None
@@ -1508,7 +1568,12 @@ class AddNewLot:
                 row_campaign is not None
                 and str(row_campaign) == str(filter_campaign)
             )
-            tbl.setRowHidden(row_idx, not (match_user and match_campaign))
+            hidden = not (match_user and match_campaign)
+            tbl.setRowHidden(row_idx, hidden)
+            if hidden:
+                any_hidden = True
+        tbl._campaign_filter_hides_rows = any_hidden
+        self._strip_hidden_from_selection(tbl)
 
     def _add_campaign_selector_row(self, dlg, user_rows, campaign_rows):
         """Append a new row; user from cmb_user (text), campaign from cmb_campaign if set.
@@ -1539,10 +1604,11 @@ class AddNewLot:
         self._filter_campaign_selector_table(dlg)
 
     def _delete_campaign_selector_rows(self, dlg):
-        """Remove selected rows from tbl_campaign."""
+        """Remove selected visible rows from tbl_campaign. Hidden rows stay."""
         tbl = dlg.tbl_campaign
         originals = getattr(dlg, '_selector_row_originals', [])
-        for idx in sorted(tbl.selectionModel().selectedRows(), key=lambda i: i.row(), reverse=True):
+        selected = self._visible_selected_rows(tbl)
+        for idx in sorted(selected, key=lambda i: i.row(), reverse=True):
             row = idx.row()
             if row < len(originals):
                 dlg._selector_row_originals.pop(row)
