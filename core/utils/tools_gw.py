@@ -4663,7 +4663,12 @@ def _should_defer_filtered_child_load(field, dialog) -> bool:
         return False
     if not _get_async_combo_query_filter(field):
         return False
-    return bool(_get_async_combo_parent_id(field))
+    parent_id = _get_async_combo_parent_id(field)
+    if not parent_id:
+        return False
+    # connect_isparent_combos only listens to parent combos. Catalog parents
+    # (arc_type, node_type, ...) are readonly text, so the child must load now.
+    return _find_form_combo(dialog, str(parent_id), columnname=str(parent_id)) is not None
 
 
 def _find_form_combo(dialog, field_or_name, columnname=None):
@@ -4822,6 +4827,10 @@ def _resolve_parent_value(widget, field, dialog=None):
     if isinstance(fallback, QComboBox):
         value = tools_qt.get_combo_value(dialog, fallback, 0)
         if value not in (None, '', -1):
+            return value
+    elif fallback is not None and not isdeleted(fallback):
+        value = tools_qt.get_text(dialog, fallback, return_string_null=False)
+        if value not in (None, '', 'null', 'None'):
             return value
     form_values = dialog.property('_gw_form_values')
     if isinstance(form_values, dict):

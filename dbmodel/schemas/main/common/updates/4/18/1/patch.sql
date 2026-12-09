@@ -14,3 +14,16 @@ WHERE formname = 'generic'
     AND formtype = 'form_featuretype_change'
     AND columnname = 'featurecat_id'
     AND tabname = 'tab_none';
+
+-- Catalog ids were typeaheads, so any typed cat_* id was saved.
+UPDATE config_form_fields
+SET widgettype = 'combo'
+WHERE widgettype = 'typeahead'
+  AND columnname IN ('nodecat_id', 'arccat_id', 'conneccat_id', 'gullycat_id', 'gullycat2_id', 'linkcat_id');
+
+-- "AND cat_arc.arc_type IS NULL OR cat_arc.arc_type" -> "AND arc_type".
+-- The combo query is: queryText || filter || '::text = parent'.
+UPDATE config_form_fields
+SET dv_querytext_filterc = regexp_replace(dv_querytext_filterc, '^.*\.', ' AND ')
+WHERE columnname IN ('nodecat_id', 'arccat_id', 'conneccat_id', 'gullycat_id', 'gullycat2_id', 'linkcat_id')
+  AND dv_querytext_filterc LIKE '%IS NULL OR%';
