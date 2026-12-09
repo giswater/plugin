@@ -107,11 +107,8 @@ DECLARE
 	-- field variables to work with UD/WS
 	-- temp_anl_arc
 	v_cat_geom1 text;
-	v_slope text;
 	v_elev1 text;
 	v_elev2 text;
-	v_z1 text;
-	v_z2 text;
 	v_y1 text;
 	v_y2 text;
 	v_omunit_id text;
@@ -290,10 +287,10 @@ BEGIN
 	FROM config_param_system WHERE parameter = 'om_profile_nonpriority_statetype';
 
 	IF v_nonpriority_statetype IS NULL or v_nonpriority_statetype='' THEN
-		 v_cost_string = 'st_length2d(a.the_geom)::numeric(12,2) / 2';
+		 v_cost_string = 'st_length(a.the_geom)::numeric(12,2) / 2';
 	ELSE
 		v_cost_string := format(
-			'CASE WHEN a.state_type = %s THEN -1 ELSE st_length2d(a.the_geom)::numeric(12,2) / 2 END',
+			'CASE WHEN a.state_type = %s THEN -1 ELSE st_length(a.the_geom)::numeric(12,2) / 2 END',
 			v_nonpriority_statetype::integer
 		);
 	END IF;
@@ -363,25 +360,19 @@ BEGIN
 		-- insert nodes-arc on temp_anl_arc table
 		-- filter edge = -1 marks intermediate nodes in dijkstra table
 		IF v_project_type = 'UD' THEN
-			v_cat_geom1 := 'a.cat_geom1';
-			v_slope := 'a.slope';
-			v_z1 := 'COALESCE(a.z1, 0)';
-			v_z2 := 'COALESCE(a.z2, 0)';
-			v_y1 := 'a.sys_y1';
-			v_y2 := 'a.sys_y2';
-			v_elev1 := 'a.sys_elev1';
-			v_elev2 := 'a.sys_elev2';
+			v_cat_geom1 := 'ca.geom1';
+			v_y1 := 'a.y1';
+			v_y2 := 'a.y2';
+			v_elev1 := 'COALESCE(a.custom_elev1, a.elev1)';
+			v_elev2 := 'COALESCE(a.custom_elev2, a.elev2)';
 			v_omunit_id := 'a.omunit_id';
 
 		ELSIF v_project_type = 'WS' THEN
-			v_cat_geom1 := 'a.cat_dnom::float * 0.001';
-			v_slope := '((a.elevation1 - a.depth1) - (a.elevation2 - a.depth2))/a.gis_length';
-			v_z1 := '0';
-			v_z2 := '0';
-			v_y1 := 'a.depth1';
-			v_y2 := 'a.depth2';
-			v_elev1 := 'a.elevation1 - a.depth1';
-			v_elev2 := 'a.elevation2 - a.depth2';
+			v_cat_geom1 := 'ca.dnom::float * 0.001';
+			v_y1 := 'NULL';
+			v_y2 := 'NULL';
+			v_elev1 := 'NULL';
+			v_elev2 := 'NULL';
 			v_omunit_id := 'NULL';
 
 		END IF;
@@ -409,9 +400,6 @@ BEGIN
 				the_geom,
 				total_length,
 				cat_geom1,
-				slope,
-				z1,
-				z2,
 				y1,
 				y2,
 				elev1,
@@ -425,26 +413,21 @@ BEGIN
 				a.node_1,
 				a.node_2,
 				a.arccat_id,
-				a.gis_length AS length,
+				st_length(a.the_geom)::numeric(12,2) AS length,
 				a.expl_id,
 				a.the_geom,
 				d.cost + d.route_agg_cost AS total_length,
 				%s AS cat_geom1,
-				%s AS slope,
-				%s AS z1,
-				%s AS z2,
 				%s AS y1,
 				%s AS y2,
 				%s AS elev1,
 				%s AS elev2,
 				%s AS omunit_id
 			FROM dijkstra d
-			JOIN ve_arc a ON d.node = a.arc_id;
+			JOIN arc a ON d.node = a.arc_id
+			JOIN cat_arc ca ON a.arccat_id = ca.id;
 		$sql$,
 			v_cat_geom1,
-			v_slope,
-			v_z1,
-			v_z2,
 			v_y1,
 			v_y2,
 			v_elev1,
@@ -455,19 +438,10 @@ BEGIN
 		-- orient arcs according to the profile path direction
 		UPDATE temp_anl_arc SET
 			node_1 = node_2,       node_2 = node_1,
-			z1 = z2,               z2 = z1,
 			y1 = y2,               y2 = y1,
 			elev1 = elev2,         elev2 = elev1,
-			slope = -slope,
 			the_geom = ST_Reverse(the_geom)
 		WHERE reversed;
-
-		-- set data_type for arcs: real slope or to be estimated
-		UPDATE temp_anl_arc SET
-			data_type = CASE
-				WHEN slope IS NOT NULL THEN 'SLOPE-REAL'
-				ELSE 'SLOPE-ESTIMATED'
-		END;
 
 		-- insert nodes-node on temp_anl_node table
 		IF v_project_type = 'UD' THEN
@@ -510,8 +484,7 @@ BEGIN
 				n.expl_id,
 				n.the_geom
 			FROM temp_pgr_dijkstra d
-			JOIN vf_node vfn  ON d.node = vfn.node_id
-			JOIN node n ON n.node_id = vfn.node_id
+			JOIN node n ON n.node_id = d.node
 			JOIN cat_node cn ON n.nodecat_id = cn.id
 			JOIN cat_feature_node cfn ON cn.node_type = cfn.id
 			WHERE d.edge <> -1
@@ -523,6 +496,25 @@ BEGIN
 
 		-- UPDATE data_type for nodes with top_elev and elev values (nodes with no elevation data will be INTERPOLATED)
 		UPDATE temp_anl_node SET data_type = 'REAL' WHERE top_elev IS NOT NULL AND elev IS NOT NULL;
+
+		-- complete arc elevations and depths from nodes (arcs already oriented)
+		UPDATE temp_anl_arc t SET
+			elev1 = COALESCE(t.elev1, n1.elev),
+			elev2 = COALESCE(t.elev2, n2.elev),
+			y1 = COALESCE(n1.top_elev - COALESCE(t.elev1, n1.elev), t.y1),
+			y2 = COALESCE(n2.top_elev - COALESCE(t.elev2, n2.elev), t.y2),
+			z1 = COALESCE(COALESCE(t.elev1, n1.elev) - n1.elev, 0),
+			z2 = COALESCE(COALESCE(t.elev2, n2.elev) - n2.elev, 0)
+		FROM temp_anl_node n1, temp_anl_node n2
+		WHERE n1.node_id = t.node_1
+		AND n2.node_id = t.node_2;
+
+		-- slope and data_type
+		UPDATE temp_anl_arc SET
+			slope = (elev1 - elev2) / NULLIF(length, 0),
+			data_type = CASE 
+				WHEN elev1 IS NOT NULL AND elev2 IS NOT NULL THEN 'SLOPE-REAL'
+			ELSE 'SLOPE-ESTIMATED' END;
 
 		-- looking for null values (in case of exists links graph will be disabled as below)
 		SELECT count(*) INTO v_count FROM temp_anl_node WHERE top_elev IS NULL OR elev IS NULL;
