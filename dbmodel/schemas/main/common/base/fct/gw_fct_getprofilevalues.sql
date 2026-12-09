@@ -497,24 +497,23 @@ BEGIN
 		-- UPDATE data_type for nodes with top_elev and elev values (nodes with no elevation data will be INTERPOLATED)
 		UPDATE temp_anl_node SET data_type = 'REAL' WHERE top_elev IS NOT NULL AND elev IS NOT NULL;
 
-		-- complete arc elevations and depths from nodes (arcs already oriented)
-		UPDATE temp_anl_arc t SET
-			elev1 = COALESCE(t.elev1, n1.elev),
-			elev2 = COALESCE(t.elev2, n2.elev),
-			y1 = COALESCE(n1.top_elev - COALESCE(t.elev1, n1.elev), t.y1),
-			y2 = COALESCE(n2.top_elev - COALESCE(t.elev2, n2.elev), t.y2),
-			z1 = COALESCE(COALESCE(t.elev1, n1.elev) - n1.elev, 0),
-			z2 = COALESCE(COALESCE(t.elev2, n2.elev) - n2.elev, 0)
-		FROM temp_anl_node n1, temp_anl_node n2
-		WHERE n1.node_id = t.node_1
-		AND n2.node_id = t.node_2;
+		-- complete arc elevations from real nodes
+		UPDATE temp_anl_arc t SET elev1 = n.elev
+		FROM temp_anl_node n
+		WHERE n.node_id = t.node_1
+		AND t.elev1 IS NULL;
 
-		-- slope and data_type
+		UPDATE temp_anl_arc t SET elev2 = n.elev
+		FROM temp_anl_node n
+		WHERE n.node_id = t.node_2
+		AND t.elev2 IS NULL;
+
+		-- set data_type for arcs (before interpolation)
 		UPDATE temp_anl_arc SET
-			slope = (elev1 - elev2) / NULLIF(length, 0),
-			data_type = CASE 
+			data_type = CASE
 				WHEN elev1 IS NOT NULL AND elev2 IS NOT NULL THEN 'SLOPE-REAL'
-			ELSE 'SLOPE-ESTIMATED' END;
+				ELSE 'SLOPE-ESTIMATED'
+			END;
 
 		-- looking for null values (in case of exists links graph will be disabled as below)
 		SELECT count(*) INTO v_count FROM temp_anl_node WHERE top_elev IS NULL OR elev IS NULL;
@@ -704,25 +703,27 @@ BEGIN
 			ymax = top_elev - elev
 		WHERE data_type IS NULL AND (top_elev IS NOT NULL AND elev IS NOT NULL);
 
-		-- update arc table with estimated values for slope of the interpolated nodes
-		UPDATE temp_anl_arc a SET
-			elev1 = COALESCE(a.elev1, n.elev + a.z1),
-			y1 = COALESCE(a.y1, n.top_elev - (n.elev + a.z1))
+		-- complete missing arc elevations from interpolated nodes
+		UPDATE temp_anl_arc t SET elev1 = n.elev
 		FROM temp_anl_node n
-		WHERE n.node_id = a.node_1
-		AND a.slope IS NULL;
-		
-		UPDATE temp_anl_arc a SET
-			elev2 = COALESCE(a.elev2, n.elev + a.z2),
-			y2 = COALESCE(a.y2, n.top_elev - (n.elev + a.z2))
-		FROM temp_anl_node n
-		WHERE n.node_id = a.node_2
-		AND a.slope IS NULL;
+		WHERE n.node_id = t.node_1
+		AND t.elev1 IS NULL;
 
-		-- calculate slope on estimated arcs
-		UPDATE temp_anl_arc SET
-			slope = (elev1 - elev2)/length
-		WHERE slope IS NULL AND (elev1 IS NOT NULL AND elev2 IS NOT NULL);
+		UPDATE temp_anl_arc t SET elev2 = n.elev
+		FROM temp_anl_node n
+		WHERE n.node_id = t.node_2
+		AND t.elev2 IS NULL;
+
+		-- UPDATE for arcs y1, y2, z1, z2, slope values
+		UPDATE temp_anl_arc t SET
+			y1 = COALESCE(n1.top_elev - t.elev1, t.y1),
+			y2 = COALESCE(n2.top_elev - t.elev2, t.y2),
+			z1 = COALESCE(t.elev1 - n1.elev, 0),
+			z2 = COALESCE(t.elev2 - n2.elev, 0),
+			slope = (elev1 - elev2) / NULLIF(length, 0)
+		FROM temp_anl_node n1, temp_anl_node n2
+		WHERE n1.node_id = t.node_1
+		AND n2.node_id = t.node_2;
 
 		-- get profile dimensions
 		EXECUTE 'SELECT max(top_elev)-min(elev) FROM temp_anl_node '
