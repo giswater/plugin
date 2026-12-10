@@ -600,12 +600,12 @@ BEGIN
 			END LOOP;
 
 			-- UPDATE code FOR nodes with connec/gully code values
-			UPDATE temp_anl_node n SET code = c.code, nodecat_id = c.conneccat_id
+			UPDATE temp_anl_node n SET code = c.code, nodecat_id = c.conneccat_id, expl_id = c.expl_id
 			FROM connec c
 			WHERE c.connec_id = n.node_id;
 
 			IF v_project_type = 'UD' THEN
-				UPDATE temp_anl_node n SET code = g.code, nodecat_id = g.gullycat_id
+				UPDATE temp_anl_node n SET code = g.code, nodecat_id = g.gullycat_id, expl_id = g.expl_id
 				FROM gully g
 				WHERE g.gully_id = n.node_id;
 			END IF;
