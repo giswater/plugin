@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Feature catalog fields (`nodecat_id`, `arccat_id`, `conneccat_id`, `gullycat_id`, `gullycat2_id`, `linkcat_id`) are filtered combos. Typing a catalog id that is not in the list no longer saves.
 - EPA selector loads result layers by `sys_table` context, so UD compare layers are not added when compare is empty.
+- Toolbox groups come from `sys_role`. `gw_fct_gettoolbox` no longer runs one query per role, and `sys_role_check` is dropped so a new role only needs a row in `sys_role`.
 
 ## [4.18.0] - 2026-11-26
 
