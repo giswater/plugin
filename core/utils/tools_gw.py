@@ -4664,7 +4664,12 @@ def _should_defer_filtered_child_load(field, dialog) -> bool:
         return False
     if not _get_async_combo_query_filter(field):
         return False
-    return bool(_get_async_combo_parent_id(field))
+    parent_id = _get_async_combo_parent_id(field)
+    if not parent_id:
+        return False
+    # connect_isparent_combos only listens to parent combos. Catalog parents
+    # (arc_type, node_type, ...) are readonly text, so the child must load now.
+    return _find_form_combo(dialog, str(parent_id), columnname=str(parent_id)) is not None
 
 
 def _find_form_combo(dialog, field_or_name, columnname=None):
@@ -4823,6 +4828,10 @@ def _resolve_parent_value(widget, field, dialog=None):
     if isinstance(fallback, QComboBox):
         value = tools_qt.get_combo_value(dialog, fallback, 0)
         if value not in (None, '', -1):
+            return value
+    elif fallback is not None and not isdeleted(fallback):
+        value = tools_qt.get_text(dialog, fallback, return_string_null=False)
+        if value not in (None, '', 'null', 'None'):
             return value
     form_values = dialog.property('_gw_form_values')
     if isinstance(form_values, dict):
@@ -5532,30 +5541,32 @@ def manage_json_return(json_result, sql, rubber_band=None, i=None):  # noqa: C90
                     extras = f'"style_id":"{style_id}", "layername":"{layer_name}"'
                     body = create_body(extras=extras)
                     style = execute_procedure('gw_fct_getstyle', body)
-                    if not style.get('body').get('styles'):
+                    styles = ((style or {}).get('body') or {}).get('styles')
+                    if not styles:
                         extras = f'"style_id":"{style_id}", "layername":"{key}"'
                         body = create_body(extras=extras)
                         style = execute_procedure('gw_fct_getstyle', body)
-                    if style is None or style.get('status') == 'Failed':
-                        return
-                    if 'styles' in style['body']:
-                        for style_name, qml in style['body']['styles'].items():
-                            if qml is None:
-                                continue
+                        styles = ((style or {}).get('body') or {}).get('styles')
+                    # A broken Graphconfig QML must not drop point_invalid / line_invalid.
+                    if not styles:
+                        continue
+                    for style_name, qml in styles.items():
+                        if qml is None:
+                            continue
 
-                            valid_qml, error_message = validate_qml(qml)
-                            if not valid_qml:
-                                msg = "The QML file is invalid."
-                                tools_qgis.show_warning(msg, parameter=error_message)
-                            else:
-                                style_manager = v_layer.styleManager()
+                        valid_qml, error_message = validate_qml(qml)
+                        if not valid_qml:
+                            msg = "The QML file is invalid."
+                            tools_qgis.show_warning(msg, parameter=error_message)
+                        else:
+                            style_manager = v_layer.styleManager()
 
-                                default_style_name = tools_qt.tr('default', context_name='QgsMapLayerStyleManager')
-                                # add style with new name
-                                style_manager.renameStyle(default_style_name, style_name)
-                                # set new style as current
-                                style_manager.setCurrentStyle(style_name)
-                                tools_qgis.create_qml(v_layer, qml)
+                            default_style_name = tools_qt.tr('default', context_name='QgsMapLayerStyleManager')
+                            # add style with new name
+                            style_manager.renameStyle(default_style_name, style_name)
+                            # set new style as current
+                            style_manager.setCurrentStyle(style_name)
+                            tools_qgis.create_qml(v_layer, qml)
 
                     # Restore actual custom properties
                     for cp_key, cp_value in custom_properties.items():
@@ -6069,7 +6080,11 @@ def manage_layer_manager(json_result, sql=None):
                     else:
                         group = "GW Layers"
                     add_layer_database(layer_name, the_geom, field_id, group=group, alias=lyr.get(layer_name).get('alias'))
-                tools_qgis.set_layer_visible(layer)
+                    layer = tools_qgis.get_layer_by_tablename(layer_name)
+                if layer:
+                    tools_qgis.set_layer_visible(layer)
+                    # Commit already wrote the polygons; a layer already in the project keeps the old cache.
+                    tools_qgis.set_layer_index(layer_name)
 
         # force reload dataProvider in order to reindex.
         if 'index' in layermanager:

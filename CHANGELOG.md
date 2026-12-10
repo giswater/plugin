@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Review manager (Utils managers) lists proposed feature changes from `feature_edit_request` and opens each one with the current value next to the proposed widget. Accept writes the edited values through the child view and stores them in `review_changes`; reject only stores the annotation. Pending reviews show Current | Proposed; accepted reviews show Proposed | Applied (#982).
 
+### Fixed
+
+- Feature catalog fields (`nodecat_id`, `arccat_id`, `conneccat_id`, `gullycat_id`, `gullycat2_id`, `linkcat_id`) are filtered combos. Typing a catalog id that is not in the list no longer saves.
+- EPA selector loads result layers by `sys_table` context, so UD compare layers are not added when compare is empty.
+
 ## [4.18.0] - 2026-11-26
 
 ### Added
@@ -96,7 +101,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- EPA selector loads result layers by `sys_table` context, so UD compare layers are not added when compare is empty.
 - Mincut postnumber autocomplete no longer fails when the street name contains an apostrophe.
 - Go2EPA result name field allows up to 50 characters to match `rpt_cat_result.result_id`.
 - go2epa Close button (`btn_close`) gets `widgetfunction` `closeDlg` for web / dynamic clients.

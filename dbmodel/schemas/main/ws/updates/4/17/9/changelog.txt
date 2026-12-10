@@ -1,1 +1,2 @@
 - Persist `xyz_date` on insert and update of node and connec (`gw_trg_edit_node`, `gw_trg_edit_connec`) (#1005).
+- Split the state filter in `vf_connec` and `vf_link` so the feature `state` column is not wrapped in `COALESCE` (#1008).
