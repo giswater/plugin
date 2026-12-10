@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Double-click on a CMMS attachment opens the file instead of the attachment dialog (#1004).
+
 ## [4.18.0] - 2026-11-26
 
 ### Added

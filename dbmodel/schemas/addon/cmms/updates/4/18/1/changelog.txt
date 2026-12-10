@@ -1,3 +1,5 @@
 - Drop and recreate `v_ui_cmms_visit`, `v_ui_cmms_attachment`, `v_cmms_visit` and `v_cmms_attachment` (no CASCADE) so a feature shows visits and attachments of linked elements, with `element_id` on the row. Re-grant SELECT to `role_basic` (#1004).
 - Feature info attachment list shows only attachments stored on the feature (`tbl_cmms_attachments`, `visit_id` IS NULL). Visit photos stay on the visit dialog (#1004).
 - Add the CMMS tab on element forms and set the tab label to CMMS (#1004).
+- Reorder `v_ui_cmms_visit` columns: Visit id, Element id, Title, Description, Type, Status, Start date, End date, Has attachment (#1004).
+- Drop the CMMS attachment dialog. Double-click on an attachment opens the file (#1004).

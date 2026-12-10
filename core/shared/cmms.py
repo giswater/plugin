@@ -7,13 +7,11 @@ or (at your option) any later version.
 # -*- coding: utf-8 -*-
 from functools import partial
 
-from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QPixmap
-from qgis.PyQt.QtWidgets import QLabel, QPushButton, QTableView
+from qgis.PyQt.QtWidgets import QTableView
 
 from ..ui.ui_manager import GwCmmsInfoUi
 from ..utils import tools_gw
-from ...libs import tools_db, tools_qt
+from ...libs import tools_db, tools_os, tools_qgis, tools_qt
 
 
 def open_visit(qtable, feature_id):
@@ -38,27 +36,18 @@ def open_visit(qtable, feature_id):
     tools_gw.open_dialog(dlg, dlg_name='cmms_info', title='Visit')
 
 
-def open_attachment(qtable):
-    """ Open the read-only dialog of the attachment selected in @qtable. """
+def open_attachment(qtable, dialog=None):
+    """ Open the file of the attachment selected in @qtable. """
 
-    attachment_id = _selected_value(qtable, 'attachment_id')
-    dlg, values = _build_dialog('cmms_attachment', 'v_ui_cmms_attachment', 'attachment_id', attachment_id)
-    if dlg is None:
+    path = _selected_value(qtable, 'path')
+    if not path:
+        msg = "File path not found"
+        tools_qgis.show_warning(msg, dialog=dialog)
         return
 
-    pixmap = QPixmap(values.get('thumbnail_path') or '')
-    if pixmap.isNull():
-        pixmap = QPixmap(values.get('path') or '')
-    if not pixmap.isNull():
-        lbl_preview = QLabel()
-        lbl_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_preview.setPixmap(pixmap.scaled(
-            400, 400, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-        dlg.lyt_cmms_main.addWidget(lbl_preview, dlg.lyt_cmms_main.rowCount(), 0, 1, -1)
-    btn_open = dlg.findChild(QPushButton, 'tab_none_btn_open')
-    if btn_open is not None:
-        btn_open.setEnabled(bool(values.get('path')))
-    tools_gw.open_dialog(dlg, dlg_name='cmms_info', title='Attachment')
+    status, message = tools_os.open_file(path)
+    if status is False and message is not None:
+        tools_qgis.show_warning(message, parameter=path, dialog=dialog)
 
 
 def _build_dialog(form_type, table_name, idname, id_value):
