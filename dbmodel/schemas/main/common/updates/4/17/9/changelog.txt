@@ -3,3 +3,4 @@
 - Split the state filter in `vf_node`, `vf_arc` and `vf_element` so the feature `state` column is not wrapped in `COALESCE`. The planner can use the column stats instead of the default 0.5% selectivity (#1008).
 - `gw_fct_setfeaturereplace` looks up `graph_delimiter` by `cat_feature_node.id` (`node_type`). Filtering by `sys_feature_class.id` skipped `updateNode` for types whose id is not the class (`FLOWMETER`/`METER`, `PRV`/`VALVE`, custom meters), so mapzone `nodeParent` stayed on the obsolete node (#1013).
 - `gw_fct_setfeaturereplace` calls `gw_fct_man2inp_values` for the new node, so `epa_automatic_man2graph_values` refreshes `presszone.head` (and the man2inp copies) after replace. `presszone_id` in that update is quoted; it is varchar (#1013).
+- `gw_fct_gettoolbox` builds process and report groups from `sys_role` instead of one query per role. Drop `sys_role_check`, so a new role is a row in `sys_role` and shows up in the toolbox.

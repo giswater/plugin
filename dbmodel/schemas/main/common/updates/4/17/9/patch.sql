@@ -392,3 +392,6 @@ WHERE
         )
     )
   );
+
+-- sys_role lists the toolbox groups. The check blocked any role outside the original set.
+ALTER TABLE sys_role DROP CONSTRAINT IF EXISTS sys_role_check CASCADE;
