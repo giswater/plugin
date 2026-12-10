@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Activity rows carry a session id, the plugin version and the tool that was open. Allowlisted calls and `audit.error` keep the feature id and the ids those calls send (`action_mode`, `psectorId`, `psector_id`, `dscenario_id`, `mincutId`, `mapzoneId`, …) (#987).
+
 ## [4.18.0] - 2026-11-26
 
 ### Added

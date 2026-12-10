@@ -10,9 +10,13 @@ import json
 # UTF-8 bytes, not characters. ñ is 2 bytes and must count as 2.
 ACTIVITY_BODY_CAP = 2048
 
-_KEEP_KEYS = ('action', 'mincutId', 'nodeId', 'mapzoneId', 'configZone', 'nodeParent')
+_KEEP_KEYS = (
+    'action', 'action_mode', 'mincutId', 'nodeId', 'mapzoneId', 'configZone',
+    'nodeParent', 'psectorId', 'psector_id', 'dscenario_id',
+)
 _KEEP_KEY_SET = set(_KEEP_KEYS)
 _DROP_KEYS = set(('config', 'preview', 'fields', 'the_geom'))
+_EMPTY = (None, '', [])
 
 
 def cap_utf8(text, limit=ACTIVITY_BODY_CAP):
@@ -28,10 +32,11 @@ def cap_utf8(text, limit=ACTIVITY_BODY_CAP):
 
 
 def shape_activity_body(raw):
-    """Body stored in audit.activity.
+    """Body stored in audit.activity and audit.error.
 
-    Keeps action, the listed ids and client.cur_user. Drops config, preview,
-    fields and the_geom. Never sends unparseable source text to jsonb.
+    Keeps the tool ids these calls actually send, plus client.cur_user and
+    client.version. feature.id is stored as id. Drops config, preview, fields
+    and the_geom. Never sends unparseable source text to jsonb.
     """
     text, parsed, n_bytes = _decode_body(raw)
     if parsed is None:
@@ -54,6 +59,45 @@ def shape_activity_body(raw):
     if _json_bytes(reduced) <= ACTIVITY_BODY_CAP:
         return reduced
     return {'truncated': True, 'bytes': n_bytes}
+
+
+def stamp_context(shaped, session, version=None, place=None):
+    """Add the path key, the plugin version and the tool the user had open.
+
+    Session, version and place stay even when the id bag is over the cap.
+    """
+    stamped = {}
+    if session:
+        stamped['session'] = session
+    if version:
+        stamped['version'] = version
+    if place:
+        stamped['place'] = place
+    if isinstance(shaped, dict):
+        if shaped.get('client'):
+            stamped['client'] = shaped['client']
+        if 'id' in shaped:
+            stamped['id'] = shaped['id']
+        for key in _KEEP_KEYS:
+            if key in shaped:
+                stamped[key] = shaped[key]
+        if shaped.get('unparseable'):
+            stamped['unparseable'] = True
+            stamped['bytes'] = shaped.get('bytes', 0)
+        elif shaped.get('truncated'):
+            stamped['truncated'] = True
+            stamped['bytes'] = shaped.get('bytes')
+    if _json_bytes(stamped) <= ACTIVITY_BODY_CAP:
+        return stamped
+
+    reduced = {}
+    for key in ('session', 'version', 'place'):
+        if key in stamped:
+            reduced[key] = stamped[key]
+    reduced['truncated'] = True
+    if isinstance(shaped, dict) and shaped.get('bytes') is not None:
+        reduced['bytes'] = shaped.get('bytes')
+    return reduced
 
 
 def _decode_body(raw):
@@ -84,9 +128,18 @@ def _pick(data):
     found = {}
     _walk(data, found)
     shaped = {}
-    cur_user = _cur_user(data)
-    if cur_user not in (None, ''):
-        shaped['client'] = {'cur_user': cur_user}
+    client = {}
+    cur_user = _client_field(data, 'cur_user')
+    version = _client_field(data, 'version')
+    if cur_user not in _EMPTY:
+        client['cur_user'] = cur_user
+    if version not in _EMPTY:
+        client['version'] = version
+    if client:
+        shaped['client'] = client
+    feature_id = _feature_id(data)
+    if feature_id not in _EMPTY:
+        shaped['id'] = feature_id
     for key in _KEEP_KEYS:
         if key in found:
             shaped[key] = found[key]
@@ -107,21 +160,41 @@ def _walk(node, found):
             _walk(item, found)
 
 
-def _cur_user(node):
+def _client_field(node, field):
     if isinstance(node, dict):
         client = node.get('client')
-        if isinstance(client, dict) and client.get('cur_user') not in (None, ''):
-            return client.get('cur_user')
+        if isinstance(client, dict) and client.get(field) not in _EMPTY:
+            return client.get(field)
         for key, value in node.items():
             if key in _DROP_KEYS:
                 continue
-            found = _cur_user(value)
-            if found not in (None, ''):
+            found = _client_field(value, field)
+            if found not in _EMPTY:
                 return found
     elif isinstance(node, list):
         for item in node:
-            found = _cur_user(item)
-            if found not in (None, ''):
+            found = _client_field(item, field)
+            if found not in _EMPTY:
+                return found
+    return None
+
+
+def _feature_id(node):
+    """Only feature.id. A bare id elsewhere in the payload is a different thing."""
+    if isinstance(node, dict):
+        feature = node.get('feature')
+        if isinstance(feature, dict) and feature.get('id') not in _EMPTY:
+            return feature.get('id')
+        for key, value in node.items():
+            if key in _DROP_KEYS:
+                continue
+            found = _feature_id(value)
+            if found not in _EMPTY:
+                return found
+    elif isinstance(node, list):
+        for item in node:
+            found = _feature_id(item)
+            if found not in _EMPTY:
                 return found
     return None
 
@@ -134,6 +207,8 @@ def _ordered_truncated(shaped):
     ordered = {'truncated': True, 'bytes': shaped.get('bytes')}
     if 'client' in shaped:
         ordered['client'] = shaped['client']
+    if 'id' in shaped:
+        ordered['id'] = shaped['id']
     for key in _KEEP_KEYS:
         if key in shaped:
             ordered[key] = shaped[key]

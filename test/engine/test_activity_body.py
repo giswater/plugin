@@ -2,7 +2,7 @@
 
 import json
 
-from core.utils.activity_body import ACTIVITY_BODY_CAP, shape_activity_body
+from core.utils.activity_body import ACTIVITY_BODY_CAP, shape_activity_body, stamp_context
 
 
 def _bytes(payload):
@@ -76,3 +76,47 @@ def test_dollar_quoting_is_removed_before_parse():
     assert shaped['action'] == 'mincutAccept'
     assert shaped['mincutId'] == 17
     assert 'truncated' not in shaped
+
+
+def test_fusion_keeps_feature_id_and_the_ids_the_call_sends():
+    raw = (
+        '$${"client":{"device":4, "lang":"en_US", "version":"4.19.0"},'
+        '"form":{},"feature":{"id":["1142"]},'
+        '"data":{"enddate":"2026-12-10","action_mode":1,"psectorId":"4",'
+        '"arccat_id":"PVC160","the_geom":"LINESTRING(0 0, 1 1)"}}$$'
+    )
+    shaped = shape_activity_body(raw)
+    assert shaped['id'] == ['1142']
+    assert shaped['action_mode'] == 1
+    assert shaped['psectorId'] == '4'
+    assert shaped['client'] == {'version': '4.19.0'}
+    assert 'arccat_id' not in shaped
+    assert 'LINESTRING' not in json.dumps(shaped)
+    assert 'truncated' not in shaped
+
+
+def test_psector_id_and_dscenario_id_spellings_are_kept():
+    shaped = shape_activity_body({
+        'psector_id': '9',
+        'dscenario_id': 3,
+        'new_psector_name': 'copy',
+    })
+    assert shaped['psector_id'] == '9'
+    assert shaped['dscenario_id'] == 3
+    assert 'new_psector_name' not in shaped
+
+
+def test_id_outside_feature_is_ignored():
+    shaped = shape_activity_body({'id': 99, 'data': {'id': 5}})
+    assert shaped == {}
+
+
+def test_stamp_keeps_session_version_and_place_with_the_ids():
+    shaped = shape_activity_body({'feature': {'id': ['1142']}, 'action_mode': 1})
+    stamped = stamp_context(shaped, 'abc', '4.19.0', 'arc_fusion')
+    assert stamped['session'] == 'abc'
+    assert stamped['version'] == '4.19.0'
+    assert stamped['place'] == 'arc_fusion'
+    assert stamped['id'] == ['1142']
+    assert stamped['action_mode'] == 1
+    assert _bytes(stamped) <= ACTIVITY_BODY_CAP

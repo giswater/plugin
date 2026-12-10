@@ -5,12 +5,15 @@ General Public License as published by the Free Software Foundation, either vers
 or (at your option) any later version.
 """
 # -*- coding: utf-8 -*-
+import configparser
 import json
+import os
 import threading
 import time
+import uuid
 
 from ...libs import lib_vars, tools_db, tools_log
-from .activity_body import cap_utf8, shape_activity_body
+from .activity_body import cap_utf8, shape_activity_body, stamp_context
 
 # Allowlist of calls written to audit.activity. Failures of every gw_fct_* go to
 # audit.error and do not consult this set. Widen it only in a plugin release.
@@ -29,6 +32,17 @@ _ACTIVITY_FUNCTIONS = frozenset((
 
 _PURGE_S = 3600
 _tls = threading.local()
+_session_id = ''
+_place = ''
+_version = None
+_error_body = None
+
+
+class _Raw(object):
+    """Unshaped payload. Shaped only when the call fails."""
+
+    def __init__(self, value):
+        self.value = value
 
 _INSERT_ACTIVITY = (
     "INSERT INTO audit.activity (schema_name, kind, name, status, body) "
@@ -38,7 +52,18 @@ _INSERT_ERROR = (
     "INSERT INTO audit.error (schema_name, function_name, status, message, sqlstate, origin) "
     "VALUES (%s, %s, %s, %s, %s, 'call')"
 )
+_INSERT_ERROR_BODY = (
+    "INSERT INTO audit.error (schema_name, function_name, status, message, sqlstate, origin, body) "
+    "VALUES (%s, %s, %s, %s, %s, 'call', %s::jsonb)"
+)
 _PURGE = "SELECT audit.gw_fct_activity_purge()"
+# 4.18.1 adds audit.error.body. Older audit schemas keep the insert that omits it.
+_PROBE_BODY = """
+SELECT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'audit' AND table_name = 'error' AND column_name = 'body'
+)
+"""
 # has_table_privilege is false for a column-only INSERT grant.
 _PROBE = """
 SELECT CASE
@@ -63,22 +88,34 @@ class _State(object):
 
 def trace(event):
     """Record that the user entered a flow. No-op when the audit addon is absent."""
-    _write('place', event, '', {}, False, force_purge=(event == 'project'))
+    if event == 'project':
+        _rotate_session()
+    _set_place(event)
+    body = stamp_context({}, _session(), _plugin_version(), None)
+    _write('place', event, '', body, False, force_purge=(event == 'project'))
 
 
 def reset():
     """Close the UI audit connection and clear session flags."""
+    global _session_id, _place, _error_body
     st = getattr(_tls, 'st', None)
     if st is not None and st.conn is not None:
         _drop(st.conn)
     _tls.st = None
+    _session_id = ''
+    _place = ''
+    _error_body = None
 
 
 def snapshot(function_name, parameters):
-    """Shaped body for an allowlisted call, taken before the caller rewrites it."""
+    """Payload for the audit row, taken before the caller rewrites it.
+
+    Allowlisted calls are shaped now. Other calls keep the original object and
+    are shaped only if the call fails.
+    """
     try:
         if _bare_name(function_name) not in _ACTIVITY_FUNCTIONS:
-            return None
+            return _Raw(parameters)
         return shape_activity_body(parameters)
     except Exception:
         return {'unparseable': True, 'bytes': 0}
@@ -88,14 +125,16 @@ def after_call(function_name, body, json_result, last_error, is_thread):
     """One row after a gw_fct_* call. The mincut cursor uses this too; its except does not."""
     try:
         name = _bare_name(function_name)
-        if _is_failure(json_result):
-            status, message, sqlstate = _error_bits(json_result, last_error)
-            _write('error', name, status, None, is_thread, message, sqlstate)
+        failed = _is_failure(json_result)
+        accepted = isinstance(json_result, dict) and json_result.get('status') == 'Accepted'
+        if not failed and not (accepted and name in _ACTIVITY_FUNCTIONS):
             return
-        if json_result.get('status') == 'Accepted' and name in _ACTIVITY_FUNCTIONS:
-            if not isinstance(body, dict):
-                body = shape_activity_body(body)
-            _write('call', name, 'Accepted', body or {}, is_thread)
+        stamped = stamp_context(_materialize(body), _session(), _plugin_version(), _place or None)
+        if failed:
+            status, message, sqlstate = _error_bits(json_result, last_error)
+            _write('error', name, status, stamped, is_thread, message, sqlstate)
+            return
+        _write('call', name, 'Accepted', stamped, is_thread)
     except Exception as exc:
         _log(exc)
 
@@ -220,13 +259,14 @@ def _insert(conn, sql, params):
         _log(err)
 
 
-def _run_worker(sql, params):
+def _run_worker(sql, params, body_sql=None, body_params=None):
     conn = _open()
     if conn is None:
         return
     try:
         enabled, err = _probe_conn(conn)
         if enabled:
+            sql, params = _choose_sql(conn, sql, params, body_sql, body_params)
             _insert(conn, sql, params)
         else:
             _log(err)
@@ -234,7 +274,7 @@ def _run_worker(sql, params):
         _drop(conn)
 
 
-def _run_ui(sql, params, force_purge):
+def _run_ui(sql, params, force_purge, body_sql=None, body_params=None):
     st = _state()
     if st.off:
         return
@@ -255,18 +295,36 @@ def _run_ui(sql, params, force_purge):
             st.off = True
             _close_cached(st)
             return
+    sql, params = _choose_sql(st.conn, sql, params, body_sql, body_params)
     _maybe_purge(st, force_purge)
     _insert(st.conn, sql, params)
 
 
-def _run(is_thread, sql, params, force_purge):
+def _run(is_thread, sql, params, force_purge, body_sql=None, body_params=None):
     if tools_db.dao is None:
         return
     # Callers do not always flag worker threads; a UI connection cached per worker thread would leak.
     if is_thread or threading.current_thread() is not threading.main_thread():
-        _run_worker(sql, params)
+        _run_worker(sql, params, body_sql, body_params)
         return
-    _run_ui(sql, params, force_purge)
+    _run_ui(sql, params, force_purge, body_sql, body_params)
+
+
+def _choose_sql(conn, sql, params, body_sql, body_params):
+    if body_sql is None or not _has_error_body(conn):
+        return sql, params
+    return body_sql, body_params
+
+
+def _has_error_body(conn):
+    global _error_body
+    if _error_body is not None:
+        return _error_body
+    ok, row = _exec(conn, _PROBE_BODY, None)
+    if not ok:
+        return False
+    _error_body = bool(row and row[0])
+    return _error_body
 
 
 def _message(json_result):
@@ -309,19 +367,69 @@ def _is_failure(json_result):
     return True
 
 
+def _rotate_session():
+    global _session_id
+    _session_id = uuid.uuid4().hex
+
+
+def _session():
+    if not _session_id:
+        _rotate_session()
+    return _session_id
+
+
+def _set_place(event):
+    global _place
+    _place = event or ''
+
+
+def _plugin_version():
+    global _version
+    if _version is not None:
+        return _version
+    _version = ''
+    try:
+        parser = configparser.RawConfigParser()
+        path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'metadata.txt'))
+        parser.read(path, encoding='utf-8')
+        _version = parser.get('general', 'version', fallback='') or ''
+    except Exception:
+        _version = ''
+    return _version
+
+
+def _materialize(body):
+    if isinstance(body, _Raw):
+        raw = body.value
+        if raw is None:
+            return {}
+        try:
+            return shape_activity_body(raw)
+        except Exception:
+            return {'unparseable': True, 'bytes': 0}
+    if isinstance(body, dict):
+        return body
+    if body is None:
+        return {}
+    try:
+        return shape_activity_body(body)
+    except Exception:
+        return {'unparseable': True, 'bytes': 0}
+
+
 def _write(kind, name, status, body, is_thread, message='', sqlstate='', force_purge=False):
     try:
         schema = _schema()
+        payload = body if isinstance(body, dict) else {}
+        encoded = json.dumps(payload, ensure_ascii=False, default=str)
         if kind == 'error':
-            sql = _INSERT_ERROR
-            params = (schema, name or '', status or '', message or '', sqlstate or '')
-        else:
-            payload = body if isinstance(body, dict) else {}
-            sql = _INSERT_ACTIVITY
-            params = (
-                schema, kind, name or '', status or '',
-                json.dumps(payload, ensure_ascii=False, default=str),
-            )
-        _run(is_thread, sql, params, force_purge)
+            plain = (schema, name or '', status or '', message or '', sqlstate or '')
+            _run(is_thread, _INSERT_ERROR, plain, force_purge, _INSERT_ERROR_BODY, plain + (encoded,))
+            return
+        _run(
+            is_thread, _INSERT_ACTIVITY,
+            (schema, kind, name or '', status or '', encoded),
+            force_purge,
+        )
     except Exception as exc:
         _log(exc)
