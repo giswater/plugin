@@ -113,6 +113,12 @@ BEGIN
 		  UPDATE om_campaign_lot
 		  SET status = 4
 		  WHERE lot_id = NEW.lot_id;
+		  
+		  -- set campaign status ON GOING too (only if it has not progressed further)
+		  UPDATE om_campaign
+		  SET status = 4
+		  WHERE campaign_id = (SELECT campaign_id FROM om_campaign_lot WHERE lot_id = NEW.lot_id)
+		  AND status < 4;
 		END IF;
 
         v_feature_id_column := v_feature_type || '_id';
