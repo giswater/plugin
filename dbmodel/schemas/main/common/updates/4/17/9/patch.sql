@@ -17,3 +17,6 @@ ON CONFLICT (layer_id) DO NOTHING;
 INSERT INTO config_info_layer (layer_id, is_parent, is_editable, formtemplate, headertext, orderby)
 SELECT 've_man_genelem', false, true, 'info_feature', 'Element', 4
 WHERE NOT EXISTS (SELECT 1 FROM config_info_layer WHERE layer_id = 've_man_genelem');
+
+-- sys_role lists the toolbox groups. The check blocked any role outside the original set.
+ALTER TABLE sys_role DROP CONSTRAINT IF EXISTS sys_role_check CASCADE;
