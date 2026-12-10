@@ -356,12 +356,6 @@ UPDATE sys_function AS t SET descript = v.descript FROM (
     (3570, 'Build SQL canvas extend filter for a geometry expression'),
     (3572, 'BEFORE UPDATE trigger: set updated_at/updated_by from clock_timestamp() and current_user unless admin_skip_set_updated is true'),
     (3574, 'Builds synoptic layout (level_id, position_id). Both graphs store synoptic_id. SCADA also stores synoptic_geom; MAPZONE keeps the layout line in attrib.synopticGeometry.'),
-    (3576, 'Remap child exploitation to parent_id into expl_id/expl_visibility and refuse save if current user has no permission via vf_exploitation'),
-    (3578, 'Creates a feature review and returns its id'),
-    (3580, 'Returns one feature edit request, including the live values of the proposed columns'),
-    (3582, 'Returns every feature edit request, one row per request'),
-    (3584, 'Applies a pending feature review through the child view'),
-    (3586, 'Rejects a pending feature review'),
-    (3588, 'JSON wrapper: creates a feature review, returns its form and accepts or rejects the proposed changes')
+    (3576, 'Remap child exploitation to parent_id into expl_id/expl_visibility and refuse save if current user has no permission via vf_exploitation')
 ) AS v(id, descript)
 WHERE t.id = v.id;
