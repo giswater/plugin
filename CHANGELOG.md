@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Document created from an element's relations tab is now linked to it automatically
+  on save, instead of requiring an extra step on a tab that starts disabled (giswater/plugin#1014)
+
 ### Added
 
 - Review manager (Utils managers) lists proposed feature changes from `feature_edit_request` and opens each one with the current value next to the proposed widget. Accept writes the edited values through the child view and stores them in `review_changes`; reject only stores the annotation. Pending reviews show Current | Proposed; accepted reviews show Proposed | Applied (#982).
