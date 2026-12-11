@@ -945,7 +945,10 @@ def get_filter_qtableview_mincut(dialog, widget_list, func_params, filter_fields
                     functions = [widgetfunction]
 
                 for f in functions:
-                    if 'isFilter' in f and f['isFilter']:
+                    # Only widgets whose function config has isFilter: True are the
+                    # ones wired up as real filters by set_filter_listeners(); skip
+                    # the rest instead of skipping the filters themselves.
+                    if 'isFilter' not in f or not f['isFilter']:
                         continue
                     columnname = widget.property('columnname')
                     parameters = f['parameters']
