@@ -595,9 +595,17 @@ class GwInfo(QObject):
         for tab in self.visible_tabs.values():
             tab_order[tab['tabName']] = tab['orderby']
 
-        for tab_name, tab_index in sorted(tab_order.items(), key=lambda item: item[1]):
+        # orderby is the target index. A repeated value would land on the same
+        # index and push the earlier tab out, so shift this tab and every later
+        # one by the number of repeats seen so far.
+        offset = 0
+        previous_orderby = None
+        for tab_name, orderby in sorted(tab_order.items(), key=lambda item: item[1]):
+            if previous_orderby is not None and orderby == previous_orderby:
+                offset += 1
+            previous_orderby = orderby
             old_position = tools_qt.get_tab_index_by_tab_name(self.tab_main, tab_name)
-            new_position = tab_index
+            new_position = orderby + offset
             self.tab_main.tabBar().moveTab(old_position, new_position)
 
         for x in range(self.tab_main.count() - 1, -1, -1):

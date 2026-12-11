@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Double-click on a CMMS attachment opens the file instead of the attachment dialog (#1004).
+- A feature-info tab that shares an `orderby` is inserted beside that tab, and every later tab shifts by one, instead of being pushed to the end.
 
 ## [4.18.0] - 2026-11-26
 
