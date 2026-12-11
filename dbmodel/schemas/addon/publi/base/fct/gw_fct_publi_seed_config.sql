@@ -15,6 +15,8 @@ SELECT publi.gw_fct_publi_seed_config($${"data":{"sourceSchema":"ws", "prefix":"
 Fills publi.config_publi_table for one source schema (DESIGN 4):
   parents, children that add columns over their parent, EPA (ve_inp_*), mapzones, municipality, catalogs,
   doc + unified doc_x_feature, corporate EPA results, mincut, minsector_mincut.
+When none of that exists (am, audit, utils, cm, ...), every persistent table and view with a primary key
+or an id column is listed instead.
 Only objects that exist in the source are added. Each candidate is probed (LIMIT 0) to resolve the pk and the
 rls mode (expl_id -> expl, sector_id -> sector, otherwise none). Existing rows are kept unless "replace":true.
 */
@@ -249,6 +251,18 @@ BEGIN
 			END,
 			v_prefix || '_minsector_mincut', 'result', '{minsector_id,mincut_minsector_id}',
 			'Minsectors affected by cutting a minsector', 90);
+	END IF;
+
+	-- schemas outside the network inventory (am, audit, utils, cm, ...): every real table and view
+	IF NOT EXISTS (SELECT 1 FROM publi_seed) THEN
+		INSERT INTO publi_seed (source_relation, target_name, object_type, orderby)
+		SELECT c.relname, v_prefix || '_' || c.relname, 'other', 100
+		FROM pg_class c
+		WHERE c.relnamespace = to_regnamespace(v_schema)
+		AND c.relkind IN ('r', 'v', 'm', 'p')
+		AND c.relpersistence = 'p'
+		AND left(c.relname, 1) <> '_'
+		AND left(c.relname, 5) <> 'temp_';
 	END IF;
 
 	-- resolve pk / rls with a LIMIT 0 probe, then upsert

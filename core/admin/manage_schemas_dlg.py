@@ -738,9 +738,6 @@ class GwManageSchemasDialog(GwAdminManageSchemasUi):
             and bool(parent)
             and bool(parent_kind)
             and parent_kind != "PUBLI"
-            and not admin_catalog.parent_satellite_linked(
-                self._inventory_rows, parent, "publi"
-            )
         )
         self.btn_publi_delete.setEnabled(publi_exists)
         if getattr(self, "_publi_busy", False):

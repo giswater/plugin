@@ -90,11 +90,13 @@ BEGIN
 
 		v_presszone = (SELECT presszone_id from node where node_id = v_id);
 
-		-- building querytext
-		v_querytext := (v_record::json->>'query');
-		v_querytext := v_querytext ||' WHERE t.presszone_id = '||v_presszone||' AND node_id = '||v_id;
+		-- presszone_id is varchar. Unquoted, the comparison is integer and the update fails.
+		IF v_presszone IS NOT NULL THEN
+			v_querytext := (v_record::json->>'query');
+			v_querytext := v_querytext ||' WHERE t.presszone_id = '||quote_literal(v_presszone)||' AND node_id = '||v_id;
 
-		EXECUTE v_querytext;
+			EXECUTE v_querytext;
+		END IF;
 	END IF;
 
 

@@ -1227,7 +1227,7 @@
              </size>
             </property>
             <property name="toolTip">
-             <string>Publish the selected schema into publi. Tables are named schema_table, so several schemas of the same type can be linked.</string>
+             <string>Choose which tables of the selected schema are published into publi.</string>
             </property>
             <property name="text">
              <string>Integrate</string>

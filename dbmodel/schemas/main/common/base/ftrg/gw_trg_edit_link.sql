@@ -417,6 +417,12 @@ BEGIN
 		IF v_projectype = 'WS' AND (SELECT is_dynamic FROM config_mapzones WHERE id = 'PRESSZONE') IS TRUE THEN
 			v_presszone := COALESCE(NEW.presszone_id, 0);
 		END IF;
+		
+		-- profilactic control: when no exit feature is found (only reachable with edit_topocontrol_disable_error = true)
+		-- keep NEW values instead of NULL, so the mandatory columns of link do not crash on insert or update
+		IF v_expl IS NULL THEN v_expl := NEW.expl_id; END IF;
+		IF v_sector IS NULL THEN v_sector := COALESCE(NEW.sector_id, 0); END IF;
+		IF v_fluidtype IS NULL AND v_projectype = 'UD' THEN v_fluidtype := COALESCE(NEW.fluid_type::text, '0'); END IF;
 
 		-- control of null exit_type
 		IF NEW.exit_type IS NULL THEN
@@ -670,8 +676,6 @@ BEGIN
 	-- upsert process
 	IF TG_OP ='INSERT' THEN
 
-		-- profilactic control in order to do not break the mandatory column of expl_id
-		IF v_expl is null then v_expl = NEW.expl_id; END IF;
 		IF NEW.state IS NULL THEN NEW.state =  1; END IF;
 
 		v_featurecat := COALESCE(v_customfeature, NEW.link_type);

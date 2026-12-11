@@ -1306,7 +1306,7 @@ class CalculatePriority:
         if self.asset_type == "NODE":
             if not self._confirm_node_data_checks(
                 features, exploitation, presszone, node_type, nodecat,
-                config_catalog, config_material,
+                config_catalog, config_material, config_engine,
             ):
                 return
             linked_arc_result_id = self._get_linked_arc_result_id()
@@ -1491,9 +1491,19 @@ class CalculatePriority:
         )
         self._start_thread()
 
+    def _node_longevity_in_use(self, config_engine):
+        """True when either WM iteration gives longevity a non-zero weight."""
+        used = 0.0
+        for key in ("longevity_1", "longevity_2"):
+            try:
+                used += abs(float((config_engine or {}).get(key) or 0))
+            except (TypeError, ValueError):
+                continue
+        return used > 0
+
     def _confirm_node_data_checks(
         self, features, exploitation, presszone, node_type, nodecat,
-        config_catalog, config_material,
+        config_catalog, config_material, config_engine,
     ):
         """Mirror ARC catalog/material pre-checks for NODE assets."""
         filter_list = []
@@ -1563,6 +1573,8 @@ class CalculatePriority:
                 ):
                     return False
             elif row["check"] == "invalid_materials":
+                if not self._node_longevity_in_use(config_engine):
+                    continue
                 main_msg = tools_qt.tr(
                     "A material is considered invalid if it is not listed in the material configuration table."
                 )
@@ -2360,29 +2372,11 @@ class CalculatePriority:
         2: OnManualSubmit
         """
         try:
-
-            # Set model
-            model = QSqlTableModel(db=lib_vars.qgis_db_credentials)
-            model.setTable(table_name)
-            model.setEditStrategy(QSqlTableModel.EditStrategy.OnManualSubmit)
-            model.setSort(0, Qt.SortOrder.AscendingOrder)
-            model.select()
-
-            # When change some field we need to refresh Qtableview and filter by psector_id
-            # model.dataChanged.connect(partial(self._refresh_table, dialog, widget))
+            if tools_qt.attach_sql_table(
+                widget, table_name, expr, QSqlTableModel.EditStrategy.OnManualSubmit, dialog=dialog,
+            ):
+                return
             widget.setEditTriggers(set_edit_triggers)
-
-            # Check for errors
-            if model.lastError().isValid():
-                print(f"ERROR -> {model.lastError().text()}")
-
-            # Attach model to table view
-            if expr:
-                widget.setModel(model)
-                widget.model().setFilter(expr)
-            else:
-                widget.setModel(model)
-
             if hidde:
                 self.refresh_table(dialog, widget)
         except Exception as e:

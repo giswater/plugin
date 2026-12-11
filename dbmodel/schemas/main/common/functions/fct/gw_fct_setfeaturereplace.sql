@@ -696,6 +696,19 @@ BEGIN
 			END IF;
 		END IF;
 
+		-- man2inp / man2graph run from the ve_* edit trigger. Replace writes node and man_*
+		-- directly, so presszone.head (and the other configured copies) would stay stale.
+		-- The new node is already state 1, which is what ve_* shows.
+		IF v_feature_type = 'node' AND v_id IS NOT NULL THEN
+			PERFORM gw_fct_man2inp_values(json_build_object(
+				'feature', json_build_object(
+					'type', 'node',
+					'childLayer', (SELECT child_layer FROM cat_feature WHERE id = v_feature_type_new),
+					'id', v_id
+				)
+			));
+		END IF;
+
 		--reset mapzone configuration
 		IF v_project_type='WS' THEN
 
@@ -711,7 +724,7 @@ BEGIN
 							THEN NULL
 							ELSE ARRAY(SELECT lower(unnest(graph_delimiter)))
 						END AS graph
-					FROM '||v_feature_type_table||' c JOIN cat_feature cf ON c.id = cf.id JOIN sys_feature_class s ON cf.feature_class = s.id WHERE s.id='''||v_old_featuretype||''';
+					FROM '||v_feature_type_table||' WHERE id='''||v_old_featuretype||''';
 				' INTO v_mapzone_old;
 
 				EXECUTE '
@@ -723,7 +736,7 @@ BEGIN
 							THEN NULL
 							ELSE ARRAY(SELECT lower(unnest(graph_delimiter)))
 						END AS graph
-					FROM '||v_feature_type_table||' c JOIN cat_feature cf ON c.id = cf.id JOIN sys_feature_class s ON cf.feature_class = s.id WHERE s.id='''||v_feature_type_new||''';
+					FROM '||v_feature_type_table||' WHERE id='''||v_feature_type_new||''';
 				' INTO v_mapzone_new;
 
 				IF v_mapzone_old IS NOT NULL OR v_mapzone_new IS NOT NULL THEN
