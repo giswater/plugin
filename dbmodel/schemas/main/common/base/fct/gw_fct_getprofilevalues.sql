@@ -635,8 +635,23 @@ BEGIN
 			WHERE r.arc_id = t.arc_id
 		$sql$, v_textarc);
 
-		-- delete key arc_id
-		UPDATE temp_anl_arc SET descript = gw_fct_json_object_delete_keys(descript::json, 'arc_id')::text;
+		-- delete keys that are always set from profile table
+		UPDATE temp_anl_arc SET descript = gw_fct_json_object_delete_keys(descript::json, 'arc_id', 'elev1', 'elev2', 'y1', 'y2', 'z1', 'z2', 'slope', 'length', 'total_length')::text;
+
+		-- append mandatory values from profile table (slope shown in the real arc direction)
+		UPDATE temp_anl_arc SET descript =
+			CASE WHEN descript IS NULL OR descript = '{}' THEN '{' ELSE left(descript, -1) || ', ' END
+			|| substr(json_build_object(
+				'elev1', COALESCE(to_json(elev1::float8), to_json('None'::text)),
+				'elev2', COALESCE(to_json(elev2::float8), to_json('None'::text)),
+				'y1', COALESCE(to_json(y1::float8), to_json('None'::text)),
+				'y2', COALESCE(to_json(y2::float8), to_json('None'::text)),
+				'z1', COALESCE(to_json(z1::float8), to_json('None'::text)),
+				'z2', COALESCE(to_json(z2::float8), to_json('None'::text)),
+				'slope', COALESCE(to_json((CASE WHEN reversed THEN -slope ELSE slope END)::float8), to_json('None'::text)),
+				'length', length,
+				'total_length', total_length
+			)::text, 2);
 
 		-- update node descript from guitar config
 		EXECUTE format($sql$
