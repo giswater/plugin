@@ -9,6 +9,10 @@ import json
 
 # UTF-8 bytes, not characters. ñ is 2 bytes and must count as 2.
 ACTIVITY_BODY_CAP = 2048
+# Failures are rare. The error row keeps the scalars the call sent.
+ERROR_BODY_CAP = 8192
+_PARAM_TEXT_CAP = 200
+_PARAM_LIST_CAP = 20
 
 _KEEP_KEYS = (
     'action', 'action_mode', 'mincutId', 'nodeId', 'mapzoneId', 'configZone',
@@ -32,11 +36,12 @@ def cap_utf8(text, limit=ACTIVITY_BODY_CAP):
 
 
 def shape_activity_body(raw):
-    """Body stored in audit.activity and audit.error.
+    """Ids stored in audit.activity, and the same ids inside audit.error.body.
 
     Keeps the tool ids these calls actually send, plus client.cur_user and
     client.version. feature.id is stored as id. Drops config, preview, fields
-    and the_geom. Never sends unparseable source text to jsonb.
+    and the_geom. Never sends unparseable source text to jsonb. Call parameters
+    are not kept here; extract_call_parameters does that for the error row.
     """
     text, parsed, n_bytes = _decode_body(raw)
     if parsed is None:
@@ -59,6 +64,62 @@ def shape_activity_body(raw):
     if _json_bytes(reduced) <= ACTIVITY_BODY_CAP:
         return reduced
     return {'truncated': True, 'bytes': n_bytes}
+
+
+def extract_call_parameters(raw):
+    """Scalars sent on the call, taken before the caller rewrites the dict.
+
+    Reads data.parameters when that object exists, otherwise the scalar keys
+    on data, otherwise a flat payload. Null and empty values go to nulls and
+    are not repeated in parameters. config, preview, fields and the_geom are
+    dropped. A key that was not sent does not appear in either bag.
+    """
+    _text, parsed, _n_bytes = _decode_body(raw)
+    if not isinstance(parsed, dict):
+        return None
+    bag = _parameter_bag(parsed)
+    if not isinstance(bag, dict):
+        return None
+
+    kept = {}
+    nulls = []
+    for key, value in bag.items():
+        if key in _DROP_KEYS:
+            continue
+        if value in _EMPTY:
+            nulls.append(key)
+            continue
+        stored = _scalar_parameter(value)
+        if stored is not None:
+            kept[key] = stored
+
+    extracted = {}
+    if kept:
+        extracted['parameters'] = kept
+    if nulls:
+        extracted['nulls'] = nulls
+    return extracted or None
+
+
+def attach_call_parameters(stamped, extracted):
+    """Put the call bag on an error body. Activity rows do not use this."""
+    if not extracted or not isinstance(stamped, dict):
+        return stamped
+    merged = dict(stamped)
+    if extracted.get('parameters'):
+        merged['parameters'] = extracted['parameters']
+    if extracted.get('nulls'):
+        merged['nulls'] = extracted['nulls']
+    if _json_bytes(merged) <= ERROR_BODY_CAP:
+        return merged
+
+    merged.pop('parameters', None)
+    merged['truncated'] = True
+    if isinstance(stamped, dict) and stamped.get('bytes') is not None:
+        merged['bytes'] = stamped.get('bytes')
+    if _json_bytes(merged) <= ERROR_BODY_CAP:
+        return merged
+    return stamped
 
 
 def stamp_context(shaped, session, version=None, place=None):
@@ -122,6 +183,36 @@ def _decode_body(raw):
     if not isinstance(parsed, dict):
         return text, {'_value': parsed}, n_bytes
     return text, parsed, n_bytes
+
+
+def _parameter_bag(data):
+    data_node = data.get('data')
+    if isinstance(data_node, dict):
+        params = data_node.get('parameters')
+        if isinstance(params, dict):
+            return params
+        return data_node
+    if any(key in data for key in ('client', 'form', 'feature', 'data')):
+        return None
+    return data
+
+
+def _scalar_parameter(value):
+    if isinstance(value, bool) or isinstance(value, (int, float)) or isinstance(value, str):
+        if isinstance(value, str):
+            return cap_utf8(value, _PARAM_TEXT_CAP)
+        return value
+    if isinstance(value, list) and len(value) <= _PARAM_LIST_CAP:
+        stored = []
+        for item in value:
+            if isinstance(item, bool) or isinstance(item, (int, float)):
+                stored.append(item)
+            elif isinstance(item, str):
+                stored.append(cap_utf8(item, _PARAM_TEXT_CAP))
+            else:
+                return None
+        return stored
+    return None
 
 
 def _pick(data):

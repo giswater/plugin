@@ -13,7 +13,9 @@ import time
 import uuid
 
 from ...libs import lib_vars, tools_db, tools_log
-from .activity_body import cap_utf8, shape_activity_body, stamp_context
+from .activity_body import (
+    attach_call_parameters, cap_utf8, extract_call_parameters, shape_activity_body, stamp_context,
+)
 
 # Allowlist of calls written to audit.activity. Failures of every gw_fct_* go to
 # audit.error and do not consult this set. Widen it only in a plugin release.
@@ -43,6 +45,15 @@ class _Raw(object):
 
     def __init__(self, value):
         self.value = value
+
+
+class _Shot(object):
+    """Body plus the scalar parameters, captured before the caller rewrites the dict."""
+
+    def __init__(self, body, parameters):
+        self.body = body
+        self.parameters = parameters
+
 
 _INSERT_ACTIVITY = (
     "INSERT INTO audit.activity (schema_name, kind, name, status, body) "
@@ -111,14 +122,16 @@ def snapshot(function_name, parameters):
     """Payload for the audit row, taken before the caller rewrites it.
 
     Allowlisted calls are shaped now. Other calls keep the original object and
-    are shaped only if the call fails.
+    are shaped only if the call fails. The scalar parameters are always copied
+    here, so a later rewrite cannot drop name, expl or copyFrom from the error.
     """
     try:
+        call_parameters = extract_call_parameters(parameters)
         if _bare_name(function_name) not in _ACTIVITY_FUNCTIONS:
-            return _Raw(parameters)
-        return shape_activity_body(parameters)
+            return _Shot(_Raw(parameters), call_parameters)
+        return _Shot(shape_activity_body(parameters), call_parameters)
     except Exception:
-        return {'unparseable': True, 'bytes': 0}
+        return _Shot({'unparseable': True, 'bytes': 0}, None)
 
 
 def after_call(function_name, body, json_result, last_error, is_thread):
@@ -129,8 +142,13 @@ def after_call(function_name, body, json_result, last_error, is_thread):
         accepted = isinstance(json_result, dict) and json_result.get('status') == 'Accepted'
         if not failed and not (accepted and name in _ACTIVITY_FUNCTIONS):
             return
-        stamped = stamp_context(_materialize(body), _session(), _plugin_version(), _place or None)
+        raw_body, call_parameters = _split_shot(body)
+        stamped = stamp_context(_materialize(raw_body), _session(), _plugin_version(), _place or None)
         if failed:
+            if call_parameters is None:
+                source = raw_body.value if isinstance(raw_body, _Raw) else raw_body
+                call_parameters = extract_call_parameters(source)
+            stamped = attach_call_parameters(stamped, call_parameters)
             status, message, sqlstate = _error_bits(json_result, last_error)
             _write('error', name, status, stamped, is_thread, message, sqlstate)
             return
@@ -396,6 +414,12 @@ def _plugin_version():
     except Exception:
         _version = ''
     return _version
+
+
+def _split_shot(body):
+    if isinstance(body, _Shot):
+        return body.body, body.parameters
+    return body, None
 
 
 def _materialize(body):

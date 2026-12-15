@@ -2,7 +2,10 @@
 
 import json
 
-from core.utils.activity_body import ACTIVITY_BODY_CAP, shape_activity_body, stamp_context
+from core.utils.activity_body import (
+    ACTIVITY_BODY_CAP, ERROR_BODY_CAP, attach_call_parameters, extract_call_parameters,
+    shape_activity_body, stamp_context,
+)
 
 
 def _bytes(payload):
@@ -109,6 +112,66 @@ def test_psector_id_and_dscenario_id_spellings_are_kept():
 def test_id_outside_feature_is_ignored():
     shaped = shape_activity_body({'id': 99, 'data': {'id': 5}})
     assert shaped == {}
+
+
+def test_error_keeps_the_scalars_the_call_sent_and_the_empty_ones():
+    raw = {
+        'client': {'cur_user': 'jlopez', 'device': 4, 'lang': 'es_ES'},
+        'form': {},
+        'feature': {},
+        'data': {'parameters': {
+            'name': 'test',
+            'descript': None,
+            'parent': None,
+            'type': 'DEMAND',
+            'active': 'true',
+            'expl': '1',
+            'copyFrom': 1,
+            'the_geom': 'LINESTRING(0 0, 1 1)',
+            'config': {'nodes': ['x' * 100]},
+        }},
+    }
+    extracted = extract_call_parameters(raw)
+    assert extracted['parameters'] == {
+        'name': 'test',
+        'type': 'DEMAND',
+        'active': 'true',
+        'expl': '1',
+        'copyFrom': 1,
+    }
+    assert extracted['nulls'] == ['descript', 'parent']
+    assert 'the_geom' not in extracted['parameters']
+    assert 'config' not in extracted['parameters']
+
+    shaped = shape_activity_body(raw)
+    assert 'name' not in shaped
+    assert 'copyFrom' not in shaped
+    stamped = stamp_context(shaped, 'abc', '4.19.0', 'dscenario')
+    body = attach_call_parameters(stamped, extracted)
+    assert body['parameters']['expl'] == '1'
+    assert body['parameters']['copyFrom'] == 1
+    assert body['nulls'] == ['descript', 'parent']
+    assert body['session'] == 'abc'
+    assert 'LINESTRING' not in json.dumps(body)
+    assert _bytes(body) <= ERROR_BODY_CAP
+
+
+def test_missing_parameter_is_not_invented_as_null():
+    extracted = extract_call_parameters({
+        'data': {'parameters': {'name': 'test', 'copyFrom': 2}},
+    })
+    assert 'expl' not in extracted['parameters']
+    assert 'nulls' not in extracted
+
+
+def test_parameter_text_is_capped_and_activity_shape_stays_on_the_allowlist():
+    extracted = extract_call_parameters({
+        'data': {'parameters': {'name': 'ñ' * 300, 'type': 'DEMAND'}},
+    })
+    assert len(extracted['parameters']['name'].encode('utf-8')) <= 200
+    assert extracted['parameters']['type'] == 'DEMAND'
+    shaped = shape_activity_body({'new_psector_name': 'copy', 'psector_id': '9'})
+    assert 'new_psector_name' not in shaped
 
 
 def test_stamp_keeps_session_version_and_place_with_the_ids():
