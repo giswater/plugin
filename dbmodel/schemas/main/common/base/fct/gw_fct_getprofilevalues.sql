@@ -494,24 +494,31 @@ BEGIN
 			v_node_elev
 		);
 
-		-- UPDATE data_type for nodes with top_elev and elev values (nodes with no elevation data will be INTERPOLATED)
-		UPDATE temp_anl_node SET data_type = 'REAL' WHERE top_elev IS NOT NULL AND elev IS NOT NULL;
+		-- UPDATE data_type 
+		-- set data_typefor nodes with top_elev and elev values (nodes with no elevation data will be INTERPOLATED)
+		UPDATE temp_anl_node SET
+			data_type = CASE
+				WHEN top_elev IS NOT NULL AND elev IS NOT NULL THEN 'REAL'
+				ELSE 'INTERPOLATED'
+			END;
 
-		-- complete arc elevations from real nodes
-		UPDATE temp_anl_arc t SET elev1 = n.elev
-		FROM temp_anl_node n
-		WHERE n.node_id = t.node_1
-		AND t.elev1 IS NULL;
-
-		UPDATE temp_anl_arc t SET elev2 = n.elev
-		FROM temp_anl_node n
-		WHERE n.node_id = t.node_2
-		AND t.elev2 IS NULL;
+		-- complete arc elevations, depths and real slope from real nodes (arcs already oriented)
+		UPDATE temp_anl_arc t SET
+			elev1 = COALESCE(t.elev1, n1.elev),
+			elev2 = COALESCE(t.elev2, n2.elev),
+			y1 = COALESCE(n1.top_elev - COALESCE(t.elev1, n1.elev), t.y1),
+			y2 = COALESCE(n2.top_elev - COALESCE(t.elev2, n2.elev), t.y2),
+			z1 = COALESCE(t.elev1, n1.elev) - n1.elev,
+			z2 = COALESCE(t.elev2, n2.elev) - n2.elev,
+			slope = ((COALESCE(t.elev1, n1.elev) - COALESCE(t.elev2, n2.elev))::double precision / NULLIF(st_length(t.the_geom), 0))::numeric(12,4)
+		FROM temp_anl_node n1, temp_anl_node n2
+		WHERE n1.node_id = t.node_1
+		AND n2.node_id = t.node_2;
 
 		-- set data_type for arcs (before interpolation)
-		UPDATE temp_anl_arc SET
+		UPDATE temp_anl_arc SET 
 			data_type = CASE
-				WHEN elev1 IS NOT NULL AND elev2 IS NOT NULL THEN 'SLOPE-REAL'
+				WHEN slope IS NOT NULL THEN 'SLOPE-REAL'
 				ELSE 'SLOPE-ESTIMATED'
 			END;
 
@@ -697,33 +704,24 @@ BEGIN
 			v_status = 'Failed';
 		END IF;
 
-		-- update node table for those ymax nulls and data_type is null (interpolated nodes)
+		-- update ymax for interpolated nodes with top_elev and elev values
 		UPDATE temp_anl_node SET
-			data_type = 'INTERPOLATED',
 			ymax = top_elev - elev
-		WHERE data_type IS NULL AND (top_elev IS NOT NULL AND elev IS NOT NULL);
+		WHERE data_type = 'INTERPOLATED';
 
-		-- complete missing arc elevations from interpolated nodes
-		UPDATE temp_anl_arc t SET elev1 = n.elev
-		FROM temp_anl_node n
-		WHERE n.node_id = t.node_1
-		AND t.elev1 IS NULL;
-
-		UPDATE temp_anl_arc t SET elev2 = n.elev
-		FROM temp_anl_node n
-		WHERE n.node_id = t.node_2
-		AND t.elev2 IS NULL;
-
-		-- UPDATE for arcs y1, y2, z1, z2, slope values
+		-- complete estimated arcs from interpolated nodes (same logic as ve_arc)
 		UPDATE temp_anl_arc t SET
-			y1 = COALESCE(n1.top_elev - t.elev1, t.y1),
-			y2 = COALESCE(n2.top_elev - t.elev2, t.y2),
-			z1 = COALESCE(t.elev1 - n1.elev, 0),
-			z2 = COALESCE(t.elev2 - n2.elev, 0),
-			slope = (elev1 - elev2) / NULLIF(length, 0)
+			elev1 = COALESCE(t.elev1, n1.elev),
+			elev2 = COALESCE(t.elev2, n2.elev),
+			y1 = COALESCE(n1.top_elev - COALESCE(t.elev1, n1.elev), t.y1),
+			y2 = COALESCE(n2.top_elev - COALESCE(t.elev2, n2.elev), t.y2),
+			z1 = COALESCE(COALESCE(t.elev1, n1.elev) - n1.elev, 0),
+			z2 = COALESCE(COALESCE(t.elev2, n2.elev) - n2.elev, 0),
+			slope = ((COALESCE(t.elev1, n1.elev) - COALESCE(t.elev2, n2.elev))::double precision / NULLIF(st_length(t.the_geom), 0))::numeric(12,4)
 		FROM temp_anl_node n1, temp_anl_node n2
 		WHERE n1.node_id = t.node_1
-		AND n2.node_id = t.node_2;
+		AND n2.node_id = t.node_2
+		AND t.data_type = 'SLOPE-ESTIMATED';
 
 		-- get profile dimensions
 		EXECUTE 'SELECT max(top_elev)-min(elev) FROM temp_anl_node '
@@ -733,7 +731,6 @@ BEGIN
 		-- get leaflet dimensions
 		v_profheigtht = 1000*v_elevation/v_vs + v_legendfactor*50 + 10;
 		v_profwidth = 1000*v_distance/v_hs + v_legendfactor*20 + 10; -- profile + guitar + margin
-
 
 		-- get portrait extension
 		IF v_composer !='' THEN
