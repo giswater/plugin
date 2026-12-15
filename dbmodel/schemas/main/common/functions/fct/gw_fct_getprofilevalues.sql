@@ -522,10 +522,14 @@ BEGIN
 				ELSE 'SLOPE-ESTIMATED'
 			END;
 
-		-- looking for null values (in case of exists links graph will be disabled as below)
-		SELECT count(*) INTO v_count FROM temp_anl_node WHERE top_elev IS NULL OR elev IS NULL;
+		-- links are only generated for the arcs that have both nodes with real data
+		SELECT count(*) INTO v_count
+		FROM temp_anl_arc a
+		JOIN temp_anl_node n1 ON a.node_1 = n1.node_id
+		JOIN temp_anl_node n2 ON a.node_2 = n2.node_id
+		WHERE n1.data_type = 'REAL' AND n2.data_type = 'REAL';
 
-		IF v_linksdistance > 0 AND v_count = 0 and v_vnode_status IS NOT False THEN
+		IF v_linksdistance > 0 AND v_count > 0 and v_vnode_status IS NOT False THEN
 
 			-- generate temp link table
 			PERFORM gw_fct_linkexitgenerator(2);
@@ -571,7 +575,8 @@ BEGIN
 				JOIN LATERAL (
 					SELECT ST_LineLocatePoint(ta.the_geom, l.the_geom_endpoint) AS locate
 				) p ON TRUE
-				WHERE l.link_id = l.vnode_id
+				WHERE tn1.data_type = 'REAL' AND tn2.data_type = 'REAL'
+				AND l.link_id = l.vnode_id
 			) a;
 
 			-- delete links overlaped with nodes using the user's parameter
@@ -617,7 +622,7 @@ BEGIN
 				WHERE g.gully_id = n.node_id;
 			END IF;
 
-		ELSIF v_linksdistance > 0 AND v_count > 0 THEN
+		ELSIF v_linksdistance > 0 AND v_count = 0 THEN
 			v_level = 3;
 			v_message = 'Profile done, but during the execution vnode information have been disabled because only is possible to interpolate missed data on intermediate nodes, but not vnodes.';
 		END IF;
@@ -678,6 +683,7 @@ BEGIN
 				LEAD(elev, 1) OVER w AS elev_n1,
 				LEAD(elev, 2) OVER w AS elev_n2
 			FROM temp_anl_node
+			WHERE surface_type != 'VNODE'
 			WINDOW w AS (ORDER BY total_distance, id)
 		)
 		UPDATE temp_anl_node n SET
@@ -707,7 +713,7 @@ BEGIN
 		-- update ymax for interpolated nodes with top_elev and elev values
 		UPDATE temp_anl_node SET
 			ymax = top_elev - elev
-		WHERE data_type = 'INTERPOLATED';
+		WHERE data_type = 'INTERPOLATED' AND surface_type != 'VNODE';
 
 		-- complete estimated arcs from interpolated nodes (same logic as ve_arc)
 		UPDATE temp_anl_arc t SET
