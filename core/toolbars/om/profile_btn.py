@@ -164,6 +164,7 @@ class GwProfileButton(GwAction):
         tools_gw.set_config_parser('btn_profile', 'title_profile', f'{title}')
 
         self.profile.set_draw_context(self.initNode, self.endNode, dlg=self.dlg_draw_profile)
+        self.profile.show_estimated = self.dlg_draw_profile.chk_show_estimated.isChecked()
         self.profile.profile_json = self.profile_json
         self.profile.none_values = []
         self.profile.nodes = []
