@@ -17,8 +17,9 @@ Internal step of gw_fct_publi_sync: raises on error. Idempotent: only creates wh
   - one GIST index per geometry / geography column
   - SELECT for role_addon_publi_read
   - RLS (ENABLE + FORCE) with policy publi_rls on expl_id / sector_id (scalar: = ANY, array as in mapzones: &&)
-    through <source_schema>.cat_manager
-    (via gw_fct_publi_user_ids), and policy publi_owner so the table owner (the sync role) can still write
+    through gw_fct_publi_user_ids. That function reads <source_schema>.cat_manager only when
+    admin_exploitation_x_user is true; otherwise every exploitation or sector is visible.
+    policy publi_owner lets the table owner (the sync role) still write
 If the rls column is missing the table stays with RLS enabled and no read policy: nobody but the owner sees it.
 */
 
@@ -30,6 +31,7 @@ DECLARE
 	v_rlscol text;
 	v_mgrcol text;
 	v_isarray boolean;
+	v_restrict boolean := false;
 	v_created jsonb := '[]';
 	v_warnings jsonb := '[]';
 BEGIN
@@ -95,9 +97,17 @@ BEGIN
 		FROM pg_attribute a JOIN pg_type t ON t.oid = a.atttypid
 		WHERE a.attrelid = v_live AND a.attname = v_rlscol AND NOT a.attisdropped;
 
+		IF to_regclass(format('%I.config_param_system', v_cfg.source_schema)) IS NOT NULL THEN
+			EXECUTE format(
+				'SELECT value::boolean FROM %I.config_param_system WHERE parameter = ''admin_exploitation_x_user''',
+				v_cfg.source_schema)
+			INTO v_restrict;
+			v_restrict := v_restrict IS TRUE;
+		END IF;
+
 		IF v_isarray IS NULL THEN
 			v_warnings := v_warnings || to_jsonb(format('rls column %s missing: table hidden to everyone but %s', v_rlscol, v_owner));
-		ELSIF to_regclass(format('%I.cat_manager', v_cfg.source_schema)) IS NULL THEN
+		ELSIF v_restrict AND to_regclass(format('%I.cat_manager', v_cfg.source_schema)) IS NULL THEN
 			v_warnings := v_warnings || to_jsonb(format('%s.cat_manager missing: table hidden to everyone but %s', v_cfg.source_schema, v_owner));
 		ELSE
 			-- the scalar subquery makes the ids an initplan, computed once per query instead of per row
