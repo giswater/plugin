@@ -1,0 +1,1 @@
+- `audit.error.body` stores the session, the open tool and the same ids as `audit.activity` (#987).
