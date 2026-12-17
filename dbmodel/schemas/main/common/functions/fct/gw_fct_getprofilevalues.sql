@@ -107,11 +107,8 @@ DECLARE
 	-- field variables to work with UD/WS
 	-- temp_anl_arc
 	v_cat_geom1 text;
-	v_slope text;
 	v_elev1 text;
 	v_elev2 text;
-	v_z1 text;
-	v_z2 text;
 	v_y1 text;
 	v_y2 text;
 	v_omunit_id text;
@@ -264,6 +261,7 @@ BEGIN
 		code text,
 		surface_type text,
 		data_type text,
+		feature_type text,
 		nodecat_id text,
 		top_elev numeric(12,3),
 		ymax numeric(12,3),
@@ -290,10 +288,10 @@ BEGIN
 	FROM config_param_system WHERE parameter = 'om_profile_nonpriority_statetype';
 
 	IF v_nonpriority_statetype IS NULL or v_nonpriority_statetype='' THEN
-		 v_cost_string = 'st_length2d(a.the_geom)::numeric(12,2) / 2';
+		 v_cost_string = 'st_length(a.the_geom)::numeric(12,2) / 2';
 	ELSE
 		v_cost_string := format(
-			'CASE WHEN a.state_type = %s THEN -1 ELSE st_length2d(a.the_geom)::numeric(12,2) / 2 END',
+			'CASE WHEN a.state_type = %s THEN -1 ELSE st_length(a.the_geom)::numeric(12,2) / 2 END',
 			v_nonpriority_statetype::integer
 		);
 	END IF;
@@ -363,25 +361,19 @@ BEGIN
 		-- insert nodes-arc on temp_anl_arc table
 		-- filter edge = -1 marks intermediate nodes in dijkstra table
 		IF v_project_type = 'UD' THEN
-			v_cat_geom1 := 'a.cat_geom1';
-			v_slope := 'a.slope';
-			v_z1 := 'COALESCE(a.z1, 0)';
-			v_z2 := 'COALESCE(a.z2, 0)';
-			v_y1 := 'a.sys_y1';
-			v_y2 := 'a.sys_y2';
-			v_elev1 := 'a.sys_elev1';
-			v_elev2 := 'a.sys_elev2';
+			v_cat_geom1 := 'ca.geom1';
+			v_y1 := 'a.y1';
+			v_y2 := 'a.y2';
+			v_elev1 := 'COALESCE(a.custom_elev1, a.elev1)';
+			v_elev2 := 'COALESCE(a.custom_elev2, a.elev2)';
 			v_omunit_id := 'a.omunit_id';
 
 		ELSIF v_project_type = 'WS' THEN
-			v_cat_geom1 := 'a.cat_dnom::float * 0.001';
-			v_slope := '((a.elevation1 - a.depth1) - (a.elevation2 - a.depth2))/a.gis_length';
-			v_z1 := '0';
-			v_z2 := '0';
-			v_y1 := 'a.depth1';
-			v_y2 := 'a.depth2';
-			v_elev1 := 'a.elevation1 - a.depth1';
-			v_elev2 := 'a.elevation2 - a.depth2';
+			v_cat_geom1 := 'ca.dnom::float * 0.001';
+			v_y1 := 'NULL';
+			v_y2 := 'NULL';
+			v_elev1 := 'NULL';
+			v_elev2 := 'NULL';
 			v_omunit_id := 'NULL';
 
 		END IF;
@@ -409,9 +401,6 @@ BEGIN
 				the_geom,
 				total_length,
 				cat_geom1,
-				slope,
-				z1,
-				z2,
 				y1,
 				y2,
 				elev1,
@@ -425,26 +414,21 @@ BEGIN
 				a.node_1,
 				a.node_2,
 				a.arccat_id,
-				a.gis_length AS length,
+				st_length(a.the_geom)::numeric(12,2) AS length,
 				a.expl_id,
 				a.the_geom,
 				d.cost + d.route_agg_cost AS total_length,
 				%s AS cat_geom1,
-				%s AS slope,
-				%s AS z1,
-				%s AS z2,
 				%s AS y1,
 				%s AS y2,
 				%s AS elev1,
 				%s AS elev2,
 				%s AS omunit_id
 			FROM dijkstra d
-			JOIN ve_arc a ON d.node = a.arc_id;
+			JOIN arc a ON d.node = a.arc_id
+			JOIN cat_arc ca ON a.arccat_id = ca.id;
 		$sql$,
 			v_cat_geom1,
-			v_slope,
-			v_z1,
-			v_z2,
 			v_y1,
 			v_y2,
 			v_elev1,
@@ -455,19 +439,10 @@ BEGIN
 		-- orient arcs according to the profile path direction
 		UPDATE temp_anl_arc SET
 			node_1 = node_2,       node_2 = node_1,
-			z1 = z2,               z2 = z1,
 			y1 = y2,               y2 = y1,
 			elev1 = elev2,         elev2 = elev1,
-			slope = -slope,
 			the_geom = ST_Reverse(the_geom)
 		WHERE reversed;
-
-		-- set data_type for arcs: real slope or to be estimated
-		UPDATE temp_anl_arc SET
-			data_type = CASE
-				WHEN slope IS NOT NULL THEN 'SLOPE-REAL'
-				ELSE 'SLOPE-ESTIMATED'
-		END;
 
 		-- insert nodes-node on temp_anl_node table
 		IF v_project_type = 'UD' THEN
@@ -486,6 +461,7 @@ BEGIN
 				node_id,
 				code,
 				surface_type,
+				feature_type,
 				nodecat_id,
 				top_elev,
 				ymax,
@@ -500,6 +476,7 @@ BEGIN
 				n.node_id,
 				n.code,
 				CASE WHEN cfn.isprofilesurface IS FALSE THEN 'BOTTOM' ELSE 'TOP' END AS surface_type,
+				'NODE' AS feature_type,
 				n.nodecat_id,
 				COALESCE(n.custom_top_elev, n.top_elev) AS top_elev,
 				%s AS ymax,
@@ -510,8 +487,7 @@ BEGIN
 				n.expl_id,
 				n.the_geom
 			FROM temp_pgr_dijkstra d
-			JOIN vf_node vfn  ON d.node = vfn.node_id
-			JOIN node n ON n.node_id = vfn.node_id
+			JOIN node n ON n.node_id = d.node
 			JOIN cat_node cn ON n.nodecat_id = cn.id
 			JOIN cat_feature_node cfn ON cn.node_type = cfn.id
 			WHERE d.edge <> -1
@@ -521,13 +497,42 @@ BEGIN
 			v_node_elev
 		);
 
-		-- UPDATE data_type for nodes with top_elev and elev values (nodes with no elevation data will be INTERPOLATED)
-		UPDATE temp_anl_node SET data_type = 'REAL' WHERE top_elev IS NOT NULL AND elev IS NOT NULL;
+		-- UPDATE data_type 
+		-- set data_typefor nodes with top_elev and elev values (nodes with no elevation data will be INTERPOLATED)
+		UPDATE temp_anl_node SET
+			data_type = CASE
+				WHEN top_elev IS NOT NULL AND elev IS NOT NULL THEN 'REAL'
+				ELSE 'INTERPOLATED'
+			END;
 
-		-- looking for null values (in case of exists links graph will be disabled as below)
-		SELECT count(*) INTO v_count FROM temp_anl_node WHERE top_elev IS NULL OR elev IS NULL;
+		-- complete arc elevations, depths and real slope from real nodes (arcs already oriented)
+		UPDATE temp_anl_arc t SET
+			elev1 = COALESCE(t.elev1, n1.elev),
+			elev2 = COALESCE(t.elev2, n2.elev),
+			y1 = COALESCE(n1.top_elev - COALESCE(t.elev1, n1.elev), t.y1),
+			y2 = COALESCE(n2.top_elev - COALESCE(t.elev2, n2.elev), t.y2),
+			z1 = COALESCE(t.elev1, n1.elev) - n1.elev,
+			z2 = COALESCE(t.elev2, n2.elev) - n2.elev,
+			slope = ((COALESCE(t.elev1, n1.elev) - COALESCE(t.elev2, n2.elev))::double precision / NULLIF(st_length(t.the_geom), 0))::numeric(12,4)
+		FROM temp_anl_node n1, temp_anl_node n2
+		WHERE n1.node_id = t.node_1
+		AND n2.node_id = t.node_2;
 
-		IF v_linksdistance > 0 AND v_count = 0 and v_vnode_status IS NOT False THEN
+		-- set data_type for arcs (before interpolation)
+		UPDATE temp_anl_arc SET 
+			data_type = CASE
+				WHEN slope IS NOT NULL THEN 'SLOPE-REAL'
+				ELSE 'SLOPE-ESTIMATED'
+			END;
+
+		-- links are only generated for the arcs that have both nodes with real data
+		SELECT count(*) INTO v_count
+		FROM temp_anl_arc a
+		JOIN temp_anl_node n1 ON a.node_1 = n1.node_id
+		JOIN temp_anl_node n2 ON a.node_2 = n2.node_id
+		WHERE n1.data_type = 'REAL' AND n2.data_type = 'REAL';
+
+		IF v_linksdistance > 0 AND v_count > 0 and v_vnode_status IS NOT False THEN
 
 			-- generate temp link table
 			PERFORM gw_fct_linkexitgenerator(2);
@@ -537,6 +542,7 @@ BEGIN
 				node_id,
 				data_type,
 				surface_type,
+				feature_type,
 				top_elev,
 				elev,
 				ymax,
@@ -548,6 +554,7 @@ BEGIN
 				a.feature_id AS node_id,
 				a.data_type,
 				'VNODE' AS surface_type,
+				a.feature_type,
 				a.top_elev,
 				a.elev,
 				a.top_elev - a.elev AS ymax,
@@ -560,6 +567,7 @@ BEGIN
 					CASE WHEN l.exit_topelev IS NOT NULL AND l.exit_elev IS NOT NULL THEN 'REAL'
 					ELSE 'INTERPOLATED'
 					END AS data_type,
+					l.feature_type,
 					COALESCE(l.exit_topelev, tn1.top_elev - p.locate * (tn1.top_elev - tn2.top_elev))::numeric(12,3) AS top_elev,
 					COALESCE(l.exit_elev, ta.elev1 - p.locate * (ta.elev1 - ta.elev2))::numeric(12,3) AS elev,
 					p.locate,
@@ -573,7 +581,8 @@ BEGIN
 				JOIN LATERAL (
 					SELECT ST_LineLocatePoint(ta.the_geom, l.the_geom_endpoint) AS locate
 				) p ON TRUE
-				WHERE l.link_id = l.vnode_id
+				WHERE tn1.data_type = 'REAL' AND tn2.data_type = 'REAL'
+				AND l.link_id = l.vnode_id
 			) a;
 
 			-- delete links overlaped with nodes using the user's parameter
@@ -609,17 +618,17 @@ BEGIN
 			END LOOP;
 
 			-- UPDATE code FOR nodes with connec/gully code values
-			UPDATE temp_anl_node n SET code = c.code, nodecat_id = c.conneccat_id
+			UPDATE temp_anl_node n SET code = c.code, nodecat_id = c.conneccat_id, expl_id = c.expl_id, the_geom = c.the_geom
 			FROM connec c
 			WHERE c.connec_id = n.node_id;
 
 			IF v_project_type = 'UD' THEN
-				UPDATE temp_anl_node n SET code = g.code, nodecat_id = g.gullycat_id
+				UPDATE temp_anl_node n SET code = g.code, nodecat_id = g.gullycat_id, expl_id = g.expl_id, the_geom = g.the_geom
 				FROM gully g
 				WHERE g.gully_id = n.node_id;
 			END IF;
 
-		ELSIF v_linksdistance > 0 AND v_count > 0 THEN
+		ELSIF v_linksdistance > 0 AND v_count = 0 THEN
 			v_level = 3;
 			v_message = 'Profile done, but during the execution vnode information have been disabled because only is possible to interpolate missed data on intermediate nodes, but not vnodes.';
 		END IF;
@@ -632,8 +641,23 @@ BEGIN
 			WHERE r.arc_id = t.arc_id
 		$sql$, v_textarc);
 
-		-- delete key arc_id
-		UPDATE temp_anl_arc SET descript = gw_fct_json_object_delete_keys(descript::json, 'arc_id')::text;
+		-- delete keys that are always set from profile table
+		UPDATE temp_anl_arc SET descript = gw_fct_json_object_delete_keys(descript::json, 'arc_id', 'elev1', 'elev2', 'y1', 'y2', 'z1', 'z2', 'slope', 'length', 'total_length')::text;
+
+		-- append mandatory values from profile table (slope shown in the real arc direction)
+		UPDATE temp_anl_arc SET descript =
+			CASE WHEN descript IS NULL OR descript = '{}' THEN '{' ELSE left(descript, -1) || ', ' END
+			|| substr(json_build_object(
+				'elev1', COALESCE(to_json(elev1::float8), to_json('None'::text)),
+				'elev2', COALESCE(to_json(elev2::float8), to_json('None'::text)),
+				'y1', COALESCE(to_json(y1::float8), to_json('None'::text)),
+				'y2', COALESCE(to_json(y2::float8), to_json('None'::text)),
+				'z1', COALESCE(to_json(z1::float8), to_json('None'::text)),
+				'z2', COALESCE(to_json(z2::float8), to_json('None'::text)),
+				'slope', COALESCE(to_json((CASE WHEN reversed THEN -slope ELSE slope END)::float8), to_json('None'::text)),
+				'length', length,
+				'total_length', total_length
+			)::text, 2);
 
 		-- update node descript from guitar config
 		EXECUTE format($sql$
@@ -680,6 +704,7 @@ BEGIN
 				LEAD(elev, 1) OVER w AS elev_n1,
 				LEAD(elev, 2) OVER w AS elev_n2
 			FROM temp_anl_node
+			WHERE surface_type != 'VNODE'
 			WINDOW w AS (ORDER BY total_distance, id)
 		)
 		UPDATE temp_anl_node n SET
@@ -706,31 +731,119 @@ BEGIN
 			v_status = 'Failed';
 		END IF;
 
-		-- update node table for those ymax nulls and data_type is null (interpolated nodes)
+		-- update ymax for interpolated nodes with top_elev and elev values
 		UPDATE temp_anl_node SET
-			data_type = 'INTERPOLATED',
 			ymax = top_elev - elev
-		WHERE data_type IS NULL AND (top_elev IS NOT NULL AND elev IS NOT NULL);
+		WHERE data_type = 'INTERPOLATED' AND surface_type != 'VNODE';
 
-		-- update arc table with estimated values for slope of the interpolated nodes
-		UPDATE temp_anl_arc a SET
-			elev1 = COALESCE(a.elev1, n.elev + a.z1),
-			y1 = COALESCE(a.y1, n.top_elev - (n.elev + a.z1))
-		FROM temp_anl_node n
-		WHERE n.node_id = a.node_1
-		AND a.slope IS NULL;
-		
-		UPDATE temp_anl_arc a SET
-			elev2 = COALESCE(a.elev2, n.elev + a.z2),
-			y2 = COALESCE(a.y2, n.top_elev - (n.elev + a.z2))
-		FROM temp_anl_node n
-		WHERE n.node_id = a.node_2
-		AND a.slope IS NULL;
+		-- complete estimated arcs from interpolated nodes (same logic as ve_arc)
+		UPDATE temp_anl_arc t SET
+			elev1 = COALESCE(t.elev1, n1.elev),
+			elev2 = COALESCE(t.elev2, n2.elev),
+			y1 = COALESCE(n1.top_elev - COALESCE(t.elev1, n1.elev), t.y1),
+			y2 = COALESCE(n2.top_elev - COALESCE(t.elev2, n2.elev), t.y2),
+			z1 = COALESCE(COALESCE(t.elev1, n1.elev) - n1.elev, 0),
+			z2 = COALESCE(COALESCE(t.elev2, n2.elev) - n2.elev, 0),
+			slope = ((COALESCE(t.elev1, n1.elev) - COALESCE(t.elev2, n2.elev))::double precision / NULLIF(st_length(t.the_geom), 0))::numeric(12,4)
+		FROM temp_anl_node n1, temp_anl_node n2
+		WHERE n1.node_id = t.node_1
+		AND n2.node_id = t.node_2
+		AND t.data_type = 'SLOPE-ESTIMATED';
 
-		-- calculate slope on estimated arcs
-		UPDATE temp_anl_arc SET
-			slope = (elev1 - elev2)/length
-		WHERE slope IS NULL AND (elev1 IS NOT NULL AND elev2 IS NOT NULL);
+		-- calculate the layers before the scale
+		-- use SELECT DISTINCT because arc_id or node_id can appear multiple times
+		-- when the route traverses the same element in both directions
+		SELECT jsonb_build_object(
+			'type', 'FeatureCollection',
+			'layerName', 'Profile line',
+			'features', COALESCE(jsonb_agg(features.feature), '[]'::jsonb)
+		) INTO v_result
+		FROM (
+			SELECT jsonb_build_object(
+				'type', 'Feature',
+				'geometry', ST_AsGeoJSON(ST_Transform(the_geom, 4326))::jsonb,
+				'properties', to_jsonb(row) - 'the_geom'
+			) AS feature
+			FROM (
+				SELECT DISTINCT
+					arc_id AS feature_id,
+					arccat_id AS featurecat_id,
+					'ARC' AS feature_type,
+					data_type,
+					cat_geom1,
+					elev1,
+					elev2,
+					y1,
+					y2,
+					z1,
+					z2,
+					CASE WHEN reversed THEN -slope ELSE slope END AS slope,
+					length,
+					total_length,
+					NULLIF(descript, '') AS descript,
+					expl_id,
+					the_geom
+				FROM temp_anl_arc
+				UNION ALL
+				SELECT DISTINCT
+					l.link_id AS feature_id,
+					l.linkcat_id AS featurecat_id,
+					'LINK' AS feature_type,
+					n.data_type,
+					NULL::numeric AS cat_geom1,
+					NULL::numeric AS elev1,
+					n.elev AS elev2,
+					NULL::numeric AS y1,
+					n.ymax AS y2,
+					NULL::numeric AS z1,
+					0::numeric AS z2,
+					NULL::numeric AS slope,
+					st_length(l.the_geom)::numeric(12,2) AS length,
+					NULL::numeric AS total_length,
+					NULL::text AS descript,
+					l.expl_id,
+					l.the_geom
+				FROM temp_anl_node n
+				JOIN temp_link tl ON tl.feature_id = n.node_id
+				JOIN link l ON l.link_id = tl.link_id
+			) row
+		) features;
+
+		v_result_line = v_result;
+
+		SELECT jsonb_build_object(
+			'type', 'FeatureCollection',
+			'layerName', 'Profile point',
+			'features', COALESCE(jsonb_agg(features.feature), '[]'::jsonb)
+		) INTO v_result
+		FROM (
+			SELECT jsonb_build_object(
+				'type', 'Feature',
+				'geometry', ST_AsGeoJSON(ST_Transform(the_geom, 4326))::jsonb,
+				'properties', to_jsonb(row) - 'the_geom'
+			) AS feature
+			FROM (
+				SELECT DISTINCT
+					node_id AS feature_id,
+					nodecat_id AS featurecat_id,
+					data_type,
+					surface_type,
+					feature_type,
+					NULLIF(descript, '') AS descript,
+					expl_id,
+					the_geom,
+					top_elev,
+					ymax,
+					elev,
+					cat_geom1,
+					arc_id,
+					arc_distance,
+					total_distance
+				FROM temp_anl_node
+			) row
+		) features;
+
+		v_result_point = v_result;
 
 		-- get profile dimensions
 		EXECUTE 'SELECT max(top_elev)-min(elev) FROM temp_anl_node '
@@ -740,7 +853,6 @@ BEGIN
 		-- get leaflet dimensions
 		v_profheigtht = 1000*v_elevation/v_vs + v_legendfactor*50 + 10;
 		v_profwidth = 1000*v_distance/v_hs + v_legendfactor*20 + 10; -- profile + guitar + margin
-
 
 		-- get portrait extension
 		IF v_composer !='' THEN
@@ -878,97 +990,6 @@ BEGIN
 
 	END IF;
 
-	-- use SELECT DISTINCT because arc_id or node_id can appear multiple times
-	-- when the route traverses the same element in both directions
-	SELECT jsonb_build_object(
-		'type', 'FeatureCollection',
-		'layerName', 'Profile line',
-		'features', COALESCE(jsonb_agg(features.feature), '[]'::jsonb)
-	) INTO v_result
-	FROM (
-	SELECT jsonb_build_object(
-		'type',       'Feature',
-	'geometry',   ST_AsGeoJSON(ST_Transform(the_geom, 4326))::jsonb,
-	'properties', to_jsonb(row) - 'the_geom'
-	) AS feature
-	FROM (
-		SELECT DISTINCT arc_id  AS feature_id, arccat_id AS featurecat_id, data_type, NULLIF(descript, '') as descript, expl_id, the_geom, 'ARC' as feature_type
-		FROM  temp_anl_arc
-		UNION ALL
-		SELECT DISTINCT l.link_id AS feature_id, l.linkcat_id AS featurecat_id, n.data_type, '' as descript, l.expl_id, l.the_geom, 'LINK' as feature_type
-		FROM temp_anl_node n
-		JOIN temp_link tl ON tl.feature_id = n.node_id
-		JOIN link l ON l.link_id = tl.link_id) row) features;
-
-	v_result_line = v_result;
-
-	IF v_project_type = 'UD' THEN
-		v_querytext := $aux$
-			UNION ALL
-			SELECT DISTINCT
-				g.gully_id AS feature_id,
-				g.gullycat_id AS featurecat_id,
-				n.data_type,
-				n.surface_type,
-				NULLIF(n.descript, '') AS descript,
-				g.expl_id,
-				g.the_geom,
-				'GULLY' AS feature_type
-			FROM temp_anl_node n
-			JOIN gully g ON g.gully_id = n.node_id
-		$aux$;
-	ELSE
-		v_querytext := '';
-	END IF;
-
-	EXECUTE format($sql$
-		SELECT 
-			jsonb_build_object(
-				'type', 'FeatureCollection',
-				'layerName', 'Profile point',
-				'features', COALESCE(jsonb_agg(features.feature), '[]'::jsonb)
-			)
-		FROM (
-			SELECT 
-				jsonb_build_object(
-					'type', 'Feature',
-					'geometry', ST_AsGeoJSON(ST_Transform(the_geom, 4326))::jsonb,
-					'properties', to_jsonb(row) - 'the_geom'
-				) AS feature
-			FROM (
-				SELECT DISTINCT
-					node_id AS feature_id,
-					nodecat_id AS featurecat_id,
-					data_type,
-					surface_type,
-					NULLIF(descript, '') AS descript,
-					expl_id,
-					the_geom,
-					'NODE' AS feature_type
-				FROM temp_anl_node
-				WHERE surface_type != 'VNODE'
-				UNION ALL
-				SELECT DISTINCT
-					c.connec_id AS feature_id,
-					c.conneccat_id AS featurecat_id,
-					n.data_type,
-					n.surface_type,
-					NULLIF(n.descript, '') AS descript,
-					c.expl_id,
-					c.the_geom,
-					'CONNEC' AS feature_type
-				FROM temp_anl_node n
-				JOIN connec c ON c.connec_id = n.node_id
-				%s
-			) row
-		) features;
-	$sql$, v_querytext)
-	INTO v_result;
-
-	v_result_point = v_result;
-
-	v_result_polygon = '{}';
-
 	IF v_arc IS NULL THEN
 		EXECUTE 'SELECT gw_fct_getmessage($${"data":{"message":"4530", "function":"2832","parameters":null, "is_process":true}}$$);';
 	END IF;
@@ -983,6 +1004,9 @@ BEGIN
 	v_arc := COALESCE(v_arc, '{}');
 	v_node := COALESCE(v_node, '{}');
 	v_terrain := COALESCE(v_terrain, '{}');
+	v_result_line := COALESCE(v_result_line, '{}');
+	v_result_point := COALESCE(v_result_point, '{}');
+	v_result_polygon = '{}';
 
 	DROP TABLE IF EXISTS temp_anl_arc;
 	DROP TABLE IF EXISTS temp_anl_node;

@@ -168,7 +168,23 @@ RESET ROLE;
 
 SELECT is(publi.gw_fct_publi_user_ids('publi_tsrc', 'sector_id', 'publi_tst_user'), '{20}'::integer[], 'rls: sectors derived from the user exploitations');
 
-SELECT is(publi.gw_fct_publi_user_ids('publi_tsrc', 'expl_id', 'publi_tst_user'), '{2}'::integer[], 'rls: parent flag is ignored, cat_manager still applies');
+SELECT is(publi.gw_fct_publi_user_ids('publi_tsrc', 'expl_id', 'publi_tst_user'), '{2}'::integer[], 'rls: flag on, cat_manager applies');
+
+UPDATE publi_tsrc.config_param_system SET value = 'false' WHERE parameter = 'admin_exploitation_x_user';
+SELECT is(
+    (SELECT array_agg(v ORDER BY v) FROM unnest(publi.gw_fct_publi_user_ids('publi_tsrc', 'expl_id', 'nobody')) AS t(v)),
+    '{1,2}'::integer[], 'rls: flag off returns every exploitation');
+SELECT is(
+    (SELECT array_agg(v ORDER BY v) FROM unnest(publi.gw_fct_publi_user_ids('publi_tsrc', 'sector_id', 'nobody')) AS t(v)),
+    '{10,20}'::integer[], 'rls: flag off returns every sector');
+
+INSERT INTO publi_tsrc.src_pipe (obj_id, expl_id, state, descript, the_geom)
+VALUES (5, 2, 1, 'e', ST_SetSRID(ST_MakePoint(4, 0), 25831));
+INSERT INTO tst_res SELECT 'flagoff', publi.gw_fct_publi_sync('{"data":{"targets":["tst_pipe"],"resetSelectors":false}}');
+SET ROLE publi_tst_user;
+SELECT is((SELECT count(*)::int FROM publi.tst_pipe WHERE expl_id = 2), 1, 'rls: flag off, reader sees expl 2 despite cat_manager');
+SELECT is((SELECT count(*)::int FROM publi.tst_pipe WHERE expl_id = 1), 3, 'rls: flag off, reader still sees expl 1');
+RESET ROLE;
 
 -- ===========================
 -- FAILURE ISOLATION
@@ -187,7 +203,7 @@ SELECT hasnt_table('publi'::name, 'tst_broken'::name, 'isolation: nothing create
 UPDATE publi.config_publi_table SET pk_columns = '{expl_id}' WHERE target_name = 'tst_pipe';
 INSERT INTO tst_res SELECT 'dup', publi.gw_fct_publi_sync('{"data":{"targets":["tst_pipe"],"resetSelectors":false}}');
 SELECT matches((SELECT error FROM publi.sync_log WHERE target_name = 'tst_pipe' ORDER BY id DESC LIMIT 1), 'duplicated pk', 'pk: duplicated keys rejected before touching the live table');
-SELECT is((SELECT count(*)::int FROM publi.tst_pipe), 3, 'pk: live table untouched');
+SELECT is((SELECT count(*)::int FROM publi.tst_pipe), 4, 'pk: live table untouched');
 
 SELECT * FROM finish();
 

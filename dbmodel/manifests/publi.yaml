@@ -17,6 +17,11 @@ phases:
       - { source: "schemas/addon/publi/base/ftrg", recursive: false }
       - { source: "schemas/addon/publi/base/base.sql", recursive: false }
 
+  - id: reload_fct_ftrg
+    type: sql_dir
+    description: "Re-apply publi functions."
+    steps:
+      - { source: "schemas/addon/publi/base/fct", recursive: false }
 
   # - id: integrate_publi_ws
   #   type: sql_dir
@@ -65,8 +70,8 @@ profiles:
   # integrate_ud:
   #   phases: [integrate_publi_ud, register_version]
   update:
-    phases: [updates, register_version]
+    phases: [reload_fct_ftrg, updates, register_version]
   update_step:
-    phases: [updates, register_version]
+    phases: [reload_fct_ftrg, updates, register_version]
   version_bump:
     phases: [register_version]

@@ -17,6 +17,8 @@ Internal step of gw_fct_publi_sync: raises on error.
   - table alias: alias_custom, else cat_feature.descript (child views), else sys_table.alias, else source name
   - column alias / description: config_form_fields label / tooltip of the source form
   - <col>_name inherits the label of <col>; <col> is described as a technical key
+  - publication rules (inventory state, lengths, sys_type, is_operative, mapzone ids, valve flags)
+    are appended for the consumer. They do not replace the form labels
   - writes publi.sys_metadata, publi.sys_domain and COMMENT ON TABLE / COLUMN
   - warns about names shared by several ids (they must be grouped by id, DESIGN 6.3)
 */
@@ -31,6 +33,8 @@ DECLARE
 	v_labels jsonb := '{}';
 	v_namecols jsonb := '{}';
 	v_codecols jsonb := '{}';
+	v_codequeries jsonb := '{}';
+	v_rule text;
 	v_item jsonb;
 	v_col text;
 	v_code text;
@@ -102,6 +106,7 @@ BEGIN
 	LOOP
 		v_namecols := v_namecols || jsonb_build_object(v_item ->> 'nameColumn', v_item ->> 'column');
 		v_codecols := v_codecols || jsonb_build_object(v_item ->> 'column', v_item ->> 'nameColumn');
+		v_codequeries := v_codequeries || jsonb_build_object(v_item ->> 'column', v_item ->> 'query');
 	END LOOP;
 
 	FOR v_col IN
@@ -122,6 +127,54 @@ BEGIN
 				v_coldesc := concat_ws(' ', v_coldesc,
 					format('Technical key: filter and group by it, never show it to the user; the readable value is %s.', v_codecols ->> v_col));
 			END IF;
+			IF v_col IN ('expl_id', 'dma_id', 'sector_id', 'muni_id') AND v_codecols ? v_col THEN
+				v_coldesc := concat_ws(' ', v_coldesc,
+					'Group by this id and display the name. The same rule applies to exploitation, DMA, sector and municipality.');
+			END IF;
+		END IF;
+
+		v_rule := CASE v_col
+			WHEN 'custom_length' THEN
+				'Length in metres entered by the user. It takes precedence over gis_length: '
+				'use COALESCE(custom_length, gis_length). When both are null, report the length as not covered instead of zero.'
+			WHEN 'gis_length' THEN
+				'Length in metres measured from the geometry. Use it only when custom_length is null: '
+				'COALESCE(custom_length, gis_length). When both are null, report the length as not covered instead of zero.'
+			WHEN 'is_operative' THEN
+				'Comes from the state type (value_state_type.is_operative), not from state. '
+				'True does not mean state = 1: a planified feature can be operative, and an operative state type can be false.'
+			WHEN 'sys_type' THEN
+				'Functional class from cat_feature.system_id, not the catalog type (arc_type, nodetype_id, ...). '
+				'On a water-supply network, length is sum(COALESCE(custom_length, gis_length)) '
+				'for state = 1 and sys_type in (PIPE, VARC). Drainage length rules are not defined here.'
+			WHEN 'arc_type' THEN
+				'Catalog type from cat_arc.arctype_id. Network length uses sys_type, not this column.'
+			WHEN 'closed' THEN
+				'Inventory open/closed flag when this layer is a valve child (man_valve.closed). '
+				'It is not the same column as closed_valve on the parent node layer. '
+				'EPANET and mincut store their own closed flag. Equal values do not make those columns equivalent.'
+			WHEN 'closed_valve' THEN
+				'Parent node-layer alias of man_valve.closed. It is not the same column as closed on the valve child. '
+				'Equal values in one publication do not make them equivalent.'
+			WHEN 'broken' THEN
+				'Inventory broken flag when this layer is a valve child (man_valve.broken). '
+				'It is not the same column as broken_valve on the parent node layer. Equal values do not make them equivalent.'
+			WHEN 'broken_valve' THEN
+				'Parent node-layer alias of man_valve.broken. It is not the same column as broken on the valve child. '
+				'Equal values in one publication do not make them equivalent.'
+			ELSE NULL
+		END;
+		-- only the feature-state catalog, not a state column fed by another list
+		IF v_col = 'state'
+			AND COALESCE(v_codequeries ->> v_col, '') ~* '\mvalue_state\M'
+			AND COALESCE(v_codequeries ->> v_col, '') !~* '\mvalue_state_type\M'
+			AND COALESCE(v_codequeries ->> v_col, '') !~* '\mv_value_state_type\M'
+		THEN
+			v_rule := 'Feature lifecycle. For an inventory total filter state = 1 unless another state, or every state, was requested. '
+				'0 obsolete, 1 operative, 2 planified.';
+		END IF;
+		IF v_rule IS NOT NULL THEN
+			v_coldesc := concat_ws(' ', v_coldesc, v_rule);
 		END IF;
 
 		INSERT INTO publi.sys_metadata (target_name, column_name, alias, description, "source")

@@ -11,7 +11,7 @@ SET client_min_messages TO WARNING;
 
 SET search_path = "SCHEMA_NAME", public, pg_catalog;
 
-SELECT plan(6);
+SELECT plan(10);
 
 -- Create roles for testing
 CREATE USER plan_user;
@@ -80,6 +80,62 @@ SELECT is(
 SELECT ok(
     (SELECT value FROM config_param_system WHERE parameter = 'edit_connec_proximity') IS NULL,
     'gw_fct_setfeaturereplace restores edit_connec_proximity when the column is NULL'
+);
+
+-- FLOWMETER nodeParent: cat_feature.id (FLOWMETER) is not sys_feature_class.id (METER).
+-- Sample dma_id values are urn ids, not 1..5. Clear other graphconfigs so the
+-- text replace of the old id cannot touch a second zone.
+CREATE TEMP TABLE _mz AS
+SELECT dma_id FROM dma WHERE dma_id > 0 ORDER BY dma_id LIMIT 1;
+
+UPDATE sector SET graphconfig = NULL;
+UPDATE dma SET graphconfig = NULL;
+UPDATE presszone SET graphconfig = NULL;
+UPDATE dqa SET graphconfig = NULL;
+UPDATE dma
+SET graphconfig = '{"use":[{"nodeParent":"1080","toArc":[2092]}],"ignore":[]}'::json
+WHERE dma_id = (SELECT dma_id FROM _mz);
+
+CREATE TEMP TABLE _replace_meter AS
+SELECT gw_fct_setfeaturereplace($${"client":{"device":4, "lang":"", "infoType":1, "epsg":25831}, "form":{}, "feature":{"type":"node"},
+    "data":{"filterFields":{}, "pageInfo":{}, "old_feature_id":"1080", "feature_type_new":"FLOWMETER", "featurecat_id":"FLOWMETER-01-DN200",
+    "workcat_id_end":"work1", "enddate":"2017-12-06", "keep_elements":"False", "keep_epa_values":"False"}}$$)::json AS result;
+
+SELECT is(
+    (SELECT result->>'status' FROM _replace_meter),
+    'Accepted',
+    'Replace of a FLOWMETER nodeParent returns status "Accepted"'
+);
+
+SELECT is(
+    (SELECT graphconfig->'use'->0->>'nodeParent' FROM dma WHERE dma_id = (SELECT dma_id FROM _mz)),
+    (SELECT result->'body'->'data'->>'featureId' FROM _replace_meter),
+    'dma graphconfig nodeParent follows the new flowmeter'
+);
+
+-- presszone.head is filled from the header node by epa_automatic_man2graph_values.
+-- Replace writes man_* directly, so it has to call gw_fct_man2inp_values itself.
+UPDATE node SET top_elev = 10 WHERE node_id = 1083;
+UPDATE man_valve SET pressure_exit = 5 WHERE node_id = 1083;
+UPDATE presszone SET head = 1 WHERE presszone_id = (SELECT presszone_id FROM node WHERE node_id = 1083);
+
+CREATE TEMP TABLE _replace_prv AS
+SELECT gw_fct_setfeaturereplace($${"client":{"device":4, "lang":"", "infoType":1, "epsg":25831}, "form":{}, "feature":{"type":"node"},
+    "data":{"filterFields":{}, "pageInfo":{}, "old_feature_id":"1083", "feature_type_new":"PR_REDUC_VALVE", "featurecat_id":"PRV-VALVE150-PN6/16",
+    "workcat_id_end":"work1", "enddate":"2017-12-06", "keep_elements":"False", "keep_epa_values":"False"}}$$)::json AS result;
+
+SELECT is(
+    (SELECT result->>'status' FROM _replace_prv),
+    'Accepted',
+    'Replace of a PRV header returns status "Accepted"'
+);
+
+SELECT is(
+    (SELECT head FROM presszone WHERE presszone_id = (
+        SELECT presszone_id FROM node WHERE node_id = (
+            SELECT (result->'body'->'data'->>'featureId')::int8 FROM _replace_prv))),
+    15.00,
+    'presszone.head is top_elev + pressure_exit of the new PRV'
 );
 
 -- Finish the test

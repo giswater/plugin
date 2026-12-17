@@ -92,6 +92,19 @@
              </property>
             </widget>
            </item>
+           <item row="1" column="0" colspan="2">
+            <widget class="QCheckBox" name="chk_show_estimated">
+             <property name="toolTip">
+              <string>Show interpolated values. Unchecked shows only real data.</string>
+             </property>
+             <property name="text">
+              <string>Show estimated data</string>
+             </property>
+             <property name="checked">
+              <bool>false</bool>
+             </property>
+            </widget>
+           </item>
           </layout>
          </widget>
         </item>
@@ -209,6 +222,7 @@
   <tabstop>btn_save_profile</tabstop>
   <tabstop>btn_clear_profile</tabstop>
   <tabstop>txt_min_distance</tabstop>
+  <tabstop>chk_show_estimated</tabstop>
   <tabstop>txt_title</tabstop>
   <tabstop>date</tabstop>
   <tabstop>btn_draw_profile</tabstop>

@@ -14,6 +14,10 @@ SELECT publi.gw_fct_publi_build_staging($${"data":{"configId":1}}$$);
 
 Internal step of gw_fct_publi_sync: raises on error so the caller can roll back the table.
 Leaves a temp table pg_temp.publi_stg_<configId> with the source rows plus one <col>_name per decoded column.
+state is labeled from the full value_state catalog. The form query filters by edit mode and the
+current psector, so a stored state the editor cannot pick (planified, usually) would be published
+without a name. state_type keeps the form query: the same id is a different domain. The form row
+itself is not changed. The query stored here is the one gw_fct_publi_set_metadata writes to sys_domain.
 */
 
 DECLARE
@@ -82,6 +86,16 @@ BEGIN
 			IF v_namecol = ANY (v_cols) THEN
 				v_skipped := v_skipped || jsonb_build_object('column', v_col, 'reason', v_namecol || ' already exists');
 				CONTINUE;
+			END IF;
+
+			-- \m \M are word boundaries, so value_state does not match value_state_type
+			IF v_col = 'state'
+				AND to_regclass(format('%I.value_state', v_cfg.source_schema)) IS NOT NULL
+				AND (v_dvq ~* '\mv_value_state\M' OR v_dvq ~* '\mvalue_state\M')
+				AND v_dvq !~* '\mv_value_state_type\M'
+				AND v_dvq !~* '\mvalue_state_type\M'
+			THEN
+				v_dvq := 'SELECT id, name AS idval FROM value_state WHERE id IS NOT NULL';
 			END IF;
 
 			BEGIN

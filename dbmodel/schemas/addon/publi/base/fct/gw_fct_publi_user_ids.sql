@@ -12,11 +12,12 @@ $BODY$
 /*example
 SELECT publi.gw_fct_publi_user_ids('ws', 'expl_id', current_user);
 
-Ids (expl_id or sector_id) visible to p_user in <p_schema>. Always the cat_manager of that schema:
-exploitations of the active rows whose rolename holds a role p_user is a member of. Empty when the user
-matches none. admin_exploitation_x_user is not consulted: that flag restricts the parent schema in QGIS,
-and publi must not turn it on to filter its own readers.
-sector_id: sectors whose expl_id (integer[] since 4.0) overlaps those exploitations; cat_manager has no sector_id.
+Ids (expl_id or sector_id) visible to p_user in <p_schema>. Same switch as vf_exploitation:
+admin_exploitation_x_user not true (missing counts as off) returns every expl_id > 0, or every sector_id.
+cat_manager is ignored, so an empty catalog still shows the whole schema.
+Flag true: exploitations of the active cat_manager rows whose rolename holds a role p_user is a member of.
+Empty when the user matches none. sector_id: sectors whose expl_id (integer[] since 4.0) overlaps those
+exploitations; cat_manager has no sector_id.
 Used by the publi_rls policies. SECURITY DEFINER because readers of publi have no access to the source
 schema; the caller is passed explicitly since current_user inside a definer function is the owner.
 */
@@ -25,9 +26,29 @@ DECLARE
 	v_rolecol text;
 	v_expl integer[];
 	v_ids integer[];
+	v_expl_x_user boolean;
 BEGIN
 	IF p_column NOT IN ('expl_id', 'sector_id') THEN
 		RAISE EXCEPTION 'invalid column %', p_column;
+	END IF;
+
+	IF to_regclass(format('%I.config_param_system', p_schema)) IS NOT NULL THEN
+		EXECUTE format(
+			'SELECT value::boolean FROM %I.config_param_system WHERE parameter = ''admin_exploitation_x_user''',
+			p_schema)
+		INTO v_expl_x_user;
+	END IF;
+
+	-- flag off: cat_manager is not in force
+	IF v_expl_x_user IS NOT TRUE THEN
+		IF p_column = 'expl_id' THEN
+			EXECUTE format('SELECT array_agg(expl_id) FROM %I.exploitation WHERE expl_id > 0', p_schema)
+			INTO v_ids;
+		ELSE
+			EXECUTE format('SELECT array_agg(sector_id) FROM %I.sector', p_schema)
+			INTO v_ids;
+		END IF;
+		RETURN COALESCE(v_ids, '{}');
 	END IF;
 
 	IF to_regclass(format('%I.cat_manager', p_schema)) IS NULL THEN
