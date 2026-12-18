@@ -1036,9 +1036,7 @@ class GwImportEpanet:
         end_line = '\n' if new_line else ''
         txt_infolog.setText(f"{cur_text}{text}{end_line}")
         txt_infolog.show()
-        # Scroll to the bottom
-        scrollbar = txt_infolog.verticalScrollBar()
-        scrollbar.setValue(scrollbar.maximum())
+        tools_gw.scroll_text_edit(txt_infolog, to_end=True)
 
     def _cleanup_signals(self):
         """Cleanup all import_inp signals when dialog closes"""
