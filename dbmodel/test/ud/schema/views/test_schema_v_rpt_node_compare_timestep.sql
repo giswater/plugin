@@ -30,7 +30,7 @@ SELECT columns_are(
 -- Check column types
 SELECT col_type_is('v_rpt_node_compare_timestep', 'id', 'int8', 'Column id should be int8');
 SELECT col_type_is('v_rpt_node_compare_timestep', 'node_id', 'varchar(16)', 'Column node_id should be varchar(16)');
-SELECT col_type_is('v_rpt_node_compare_timestep', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('v_rpt_node_compare_timestep', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('v_rpt_node_compare_timestep', 'node_type', 'varchar(30)', 'Column node_type should be varchar(30)');
 SELECT col_type_is('v_rpt_node_compare_timestep', 'nodecat_id', 'varchar(30)', 'Column nodecat_id should be varchar(30)');
 SELECT col_type_is('v_rpt_node_compare_timestep', 'resultdate', 'varchar(16)', 'Column resultdate should be varchar(16)');

@@ -30,7 +30,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('v_rpt_comp_qualrouting', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('v_rpt_comp_qualrouting', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('v_rpt_comp_qualrouting', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('v_rpt_comp_qualrouting', 'poll_id', 'varchar(16)', 'Column poll_id should be varchar(16)');
 SELECT col_type_is('v_rpt_comp_qualrouting', 'dryw_inf', 'numeric(12,4)', 'Column dryw_inf should be numeric(12,4)');
 SELECT col_type_is('v_rpt_comp_qualrouting', 'wetw_inf', 'numeric(12,4)', 'Column wetw_inf should be numeric(12,4)');

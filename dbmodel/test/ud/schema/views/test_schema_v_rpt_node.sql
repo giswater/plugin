@@ -30,7 +30,7 @@ SELECT columns_are(
 -- Check column types
 SELECT col_type_is('v_rpt_node', 'id', 'int8', 'Column id should be int8');
 SELECT col_type_is('v_rpt_node', 'node_id', 'varchar(16)', 'Column node_id should be varchar(16)');
-SELECT col_type_is('v_rpt_node', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('v_rpt_node', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('v_rpt_node', 'node_type', 'text', 'Column node_type should be text');
 SELECT col_type_is('v_rpt_node', 'nodecat_id', 'varchar(30)', 'Column nodecat_id should be varchar(30)');
 SELECT col_type_is('v_rpt_node', 'resultdate', 'varchar(16)', 'Column resultdate should be varchar(16)');

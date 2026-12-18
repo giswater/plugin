@@ -42,7 +42,7 @@ SELECT col_type_is('ve_epa_link', 'custom_roughness', 'float8', 'Column custom_r
 SELECT col_type_is('ve_epa_link', 'dint', 'numeric(12,5)', 'Column dint should be numeric(12,5)');
 SELECT col_type_is('ve_epa_link', 'custom_dint', 'float8', 'Column custom_dint should be float8');
 SELECT col_type_is('ve_epa_link', 'custom_length', 'float8', 'Column custom_length should be float8');
-SELECT col_type_is('ve_epa_link', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('ve_epa_link', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('ve_epa_link', 'flow_max', 'numeric', 'Column flow_max should be numeric');
 SELECT col_type_is('ve_epa_link', 'flow_min', 'numeric', 'Column flow_min should be numeric');
 SELECT col_type_is('ve_epa_link', 'flow_avg', 'numeric(12,2)', 'Column flow_avg should be numeric(12,2)');

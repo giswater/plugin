@@ -1,1 +1,2 @@
 - Add `v_ui_feature_edit_request`, joining `feature_edit_request` to `ve_node`, `ve_arc`, `ve_connec`, `ve_link` and `ve_gully`, including `review_changes` (#982).
+- Widen ud EPA `result_id` from `varchar(30)` to `varchar(50)` on the SWMM `rpt_*` summary tables and their `archived_rpt_*` copies. Same view guard as the shared patch: recreate from the current definition, no CASCADE, and stop with nothing changed if a dependent cannot be rebuilt (#1023).

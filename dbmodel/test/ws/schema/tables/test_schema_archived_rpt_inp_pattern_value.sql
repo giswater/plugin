@@ -31,7 +31,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('archived_rpt_inp_pattern_value', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('archived_rpt_inp_pattern_value', 'result_id', 'varchar(16)', 'Column result_id should be varchar(16)');
+SELECT col_type_is('archived_rpt_inp_pattern_value', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('archived_rpt_inp_pattern_value', 'dma_id', 'int4', 'Column dma_id should be int4');
 SELECT col_type_is('archived_rpt_inp_pattern_value', 'pattern_id', 'varchar(16)', 'Column pattern_id should be varchar(16)');
 SELECT col_type_is('archived_rpt_inp_pattern_value', 'idrow', 'int4', 'Column idrow should be int4');

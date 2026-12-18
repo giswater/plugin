@@ -29,7 +29,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('rpt_energy_usage', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('rpt_energy_usage', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('rpt_energy_usage', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('rpt_energy_usage', 'nodarc_id', 'varchar(16)', 'Column nodarc_id should be varchar(16)');
 SELECT col_type_is('rpt_energy_usage', 'usage_fact', 'numeric', 'Column usage_fact should be numeric');
 SELECT col_type_is('rpt_energy_usage', 'avg_effic', 'numeric', 'Column avg_effic should be numeric');

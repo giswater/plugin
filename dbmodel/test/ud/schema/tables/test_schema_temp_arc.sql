@@ -34,7 +34,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('temp_arc', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('temp_arc', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('temp_arc', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('temp_arc', 'arc_id', 'text', 'Column arc_id should be text');
 SELECT col_type_is('temp_arc', 'node_1', 'text', 'Column node_1 should be text');
 SELECT col_type_is('temp_arc', 'node_2', 'text', 'Column node_2 should be text');

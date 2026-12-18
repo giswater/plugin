@@ -29,7 +29,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('rpt_summary_arc', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('rpt_summary_arc', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('rpt_summary_arc', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('rpt_summary_arc', 'arc_id', 'varchar(16)', 'Column arc_id should be varchar(16)');
 SELECT col_type_is('rpt_summary_arc', 'node_1', 'int4', 'Column node_1 should be int4');
 SELECT col_type_is('rpt_summary_arc', 'node_2', 'int4', 'Column node_2 should be int4');

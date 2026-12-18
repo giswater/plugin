@@ -50,7 +50,7 @@ SELECT col_type_is('ve_epa_valve', 'pattern_id', 'varchar(16)', 'Column pattern_
 SELECT col_type_is('ve_epa_valve', 'demand', 'numeric(12,6)', 'Column demand should be numeric(12,6)');
 SELECT col_type_is('ve_epa_valve', 'demand_pattern_id', 'varchar(16)', 'Column demand_pattern_id should be varchar(16)');
 SELECT col_type_is('ve_epa_valve', 'emitter_coeff', 'float8', 'Column emitter_coeff should be float8');
-SELECT col_type_is('ve_epa_valve', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('ve_epa_valve', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('ve_epa_valve', 'flowmax', 'numeric', 'Column flowmax should be numeric');
 SELECT col_type_is('ve_epa_valve', 'flowmin', 'numeric', 'Column flowmin should be numeric');
 SELECT col_type_is('ve_epa_valve', 'flowavg', 'numeric(12,2)', 'Column flowavg should be numeric(12,2)');

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A Go2EPA result name of 31–50 characters fits the child result tables. `result_id` on `rpt_*`, the rpt selectors, `temp_arc`, `temp_node` and `archived_rpt_*` is `varchar(50)` (`archived_rpt_inp_pattern_value` was `varchar(16)`). `anl_*` stays `varchar(16)` (#1023).
 - Publication decodes `state` from the full `value_state` catalog, so planified rows keep `state_name` and a `sys_domain` entry when the form query hides that state. `state_type` stays its own domain. Column descriptions cover inventory state, lengths (`COALESCE(custom_length, gis_length)` in metres), `sys_type` / `arc_type`, `is_operative`, mapzone ids and valve `closed` / `broken` (#1003).
 - Feature catalog fields (`nodecat_id`, `arccat_id`, `conneccat_id`, `gullycat_id`, `gullycat2_id`, `linkcat_id`) are filtered combos. Typing a catalog id that is not in the list no longer saves.
 - Toolbox groups come from `sys_role`. `gw_fct_gettoolbox` no longer runs one query per role, and `sys_role_check` is dropped so a new role only needs a row in `sys_role`.
