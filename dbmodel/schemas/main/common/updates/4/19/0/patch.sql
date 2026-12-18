@@ -146,3 +146,6 @@ INSERT INTO config_form_tableview (location_type, project_type, objectname, colu
 	('review_manager', 'utils', 'v_ui_feature_edit_request', 'date_from', 14, false, 'From'),
 	('review_manager', 'utils', 'v_ui_feature_edit_request', 'date_to', 15, false, 'To')
 ON CONFLICT (objectname, columnname) DO NOTHING;
+
+-- Node link messages are used by ws and ud (gw_fct_linktonetwork forceNode).
+UPDATE sys_message SET project_type = 'utils' WHERE id IN (4682, 4684) AND project_type = 'ud';
