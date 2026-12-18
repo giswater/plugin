@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Document created from an element's relations tab is now linked to it automatically
+  on save, instead of requiring an extra step on a tab that starts disabled (giswater/plugin#1014)
+
 ### Added
 
 - Activity rows carry a session id, the plugin version and the tool that was open. Allowlisted calls and `audit.error` keep the feature id and the ids those calls send (`action_mode`, `psectorId`, `psector_id`, `dscenario_id`, `mincutId`, `mapzoneId`, …) (#987).
