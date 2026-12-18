@@ -1,1 +1,2 @@
 - Add `v_ui_feature_edit_request`, joining `feature_edit_request` to `ve_node`, `ve_arc`, `ve_connec` and `ve_link`, including `review_changes` (#982).
+- Connect to network on WS can target the closest node (`force_node`) or a picked node (`node_id`, `btn_set_to_node`), same as the arc controls.
