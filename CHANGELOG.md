@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Activity rows carry a session id, the plugin version and the tool that was open. Allowlisted calls and `audit.error` keep the feature id and the ids those calls send (`action_mode`, `psectorId`, `psector_id`, `dscenario_id`, `mincutId`, `mapzoneId`, …) (#987).
 - Review manager (Utils managers) lists proposed feature changes from `feature_edit_request` and opens each one with the current value next to the proposed widget. Accept writes the edited values through the child view and stores them in `review_changes`; reject only stores the annotation. Pending reviews show Current | Proposed; accepted reviews show Proposed | Applied (#982).
+- Store exploitation, municipality, psector and dscenario selectors in EPA result network stats.
 
 ### Fixed
 
