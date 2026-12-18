@@ -13,7 +13,8 @@ import webbrowser
 from functools import partial
 from qgis.PyQt.QtCore import QDate, QRegularExpression, Qt
 from qgis.PyQt.QtGui import QStandardItemModel
-from qgis.PyQt.QtWidgets import QComboBox, QDateEdit, QLineEdit, QTableView, QWidget, QDoubleSpinBox, QSpinBox, QMenu
+from qgis.PyQt.QtWidgets import QComboBox, QDateEdit, QHeaderView, QLineEdit, QTableView, QWidget, \
+    QDoubleSpinBox, QSpinBox, QMenu
 from qgis.core import QgsEditorWidgetSetup, QgsFieldConstraints, QgsLayerTreeLayer, QgsVectorLayer
 from qgis.gui import QgsDateTimeEdit
 
@@ -343,7 +344,7 @@ def manage_visit_class(**kwargs):
     model.clear()
     table_view = tools_gw.add_tableview_header(table_view, visible_fields, headers)
     table_view = tools_gw.fill_tableview_rows(table_view, visible_fields)
-    tools_qt.set_tableview_config(table_view)
+    tools_qt.set_tableview_config(table_view, section_resize_mode=QHeaderView.ResizeMode.Interactive)
 
     # Get tab's widgets
     widget_list = []
@@ -451,7 +452,7 @@ def filter_table(**kwargs):
         tools_gw.add_tableview_header(qtable, fields, headers)
         tools_gw.fill_tableview_rows(qtable, fields)
         tools_gw.set_tablemodel_config(dialog, qtable, linkedobject, Qt.SortOrder.DescendingOrder)
-        tools_qt.set_tableview_config(qtable)
+        tools_qt.set_tableview_config(qtable, section_resize_mode=QHeaderView.ResizeMode.Interactive)
 
     return complet_list
 
@@ -490,7 +491,7 @@ def filter_table_mincut(**kwargs):
         tools_gw.add_tableview_header(qtable, fields, headers)
         tools_gw.fill_tableview_rows(qtable, fields)
         tools_gw.set_tablemodel_config(dialog, qtable, widgetname, Qt.SortOrder.DescendingOrder)
-        tools_qt.set_tableview_config(qtable)
+        tools_qt.set_tableview_config(qtable, section_resize_mode=QHeaderView.ResizeMode.Interactive)
 
     return complet_list
 
@@ -871,7 +872,7 @@ def fill_tbl(complet_result, dialog, widgetname, linkedobject, filter_fields):
     widget = tools_gw.add_tableview_header(widget, fields, headers)
     widget = tools_gw.fill_tableview_rows(widget, fields)
     widget = tools_gw.set_tablemodel_config(dialog, widget, linkedobject, Qt.SortOrder.DescendingOrder)
-    tools_qt.set_tableview_config(widget)
+    tools_qt.set_tableview_config(widget, section_resize_mode=QHeaderView.ResizeMode.Interactive)
 
     widget_list = []
     if no_tabs:
