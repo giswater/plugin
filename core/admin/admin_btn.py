@@ -1379,7 +1379,7 @@ class GwAdminButton:
 
         # Manage Log Messages in tab log
         main_tab = self.dlg_readsql_show_info.findChild(QTabWidget, 'mainTab')
-        main_tab.setCurrentWidget(main_tab.findChild(QWidget, "tab_loginfo"))
+        main_tab.setCurrentWidget(main_tab.findChild(QWidget, "tab_log"))
         main_tab.setTabEnabled(main_tab.currentIndex(), True)
         self.infolog_updates = self.dlg_readsql_show_info.findChild(QTextEdit, 'tab_log_txt_infolog')
         self.infolog_updates.setReadOnly(True)
@@ -1505,7 +1505,7 @@ class GwAdminButton:
             log_widget.setPlainText(text)
 
         main_tab = dlg.findChild(QTabWidget, 'mainTab')
-        log_tab = dlg.findChild(QWidget, 'tab_loginfo')
+        log_tab = dlg.findChild(QWidget, 'tab_log')
         if main_tab is not None and log_tab is not None:
             log_idx = main_tab.indexOf(log_tab)
             if log_idx >= 0:
@@ -4207,7 +4207,7 @@ class GwAdminButton:
 
         # Remove unused tabs
         for x in range(self.dlg_manage_fields.tab_add_fields.count() - 1, -1, -1):
-            if str(self.dlg_manage_fields.tab_add_fields.widget(x).objectName()) not in (f'tab_{action}', 'tab_infolog'):
+            if str(self.dlg_manage_fields.tab_add_fields.widget(x).objectName()) not in (f'tab_{action}', 'tab_log'):
                 tools_qt.remove_tab(
                     self.dlg_manage_fields.tab_add_fields, self.dlg_manage_fields.tab_add_fields.widget(x).objectName())
 
@@ -4277,7 +4277,7 @@ class GwAdminButton:
 
         # Remove unused tabs
         for x in range(self.dlg_manage_fields.tab_add_fields.count() - 1, -1, -1):
-            if str(self.dlg_manage_fields.tab_add_fields.widget(x).objectName()) not in (str('tab_create'), 'tab_infolog'):
+            if str(self.dlg_manage_fields.tab_add_fields.widget(x).objectName()) not in (str('tab_create'), 'tab_log'):
                 tools_qt.remove_tab(self.dlg_manage_fields.tab_add_fields,
                                                self.dlg_manage_fields.tab_add_fields.widget(x).objectName())
 

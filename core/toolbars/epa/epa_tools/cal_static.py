@@ -141,7 +141,7 @@ class StaticCalibration:
         dlg = self.dlg_epa
         dlg.tab_log_txt_infolog.setText(txt)
         dlg.progress_bar.hide()
-        index = dlg.mainTab.indexOf(dlg.tab_infolog)
+        index = dlg.mainTab.indexOf(dlg.tab_log)
         dlg.mainTab.setTabEnabled(index, True)
         dlg.mainTab.setCurrentIndex(index)
 

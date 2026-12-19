@@ -295,7 +295,7 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="tab_loginfo">
+     <widget class="QWidget" name="tab_log">
       <attribute name="title">
        <string>Info Log</string>
       </attribute>
