@@ -144,6 +144,7 @@ class StaticCalibration:
         index = dlg.mainTab.indexOf(dlg.tab_infolog)
         dlg.mainTab.setTabEnabled(index, True)
         dlg.mainTab.setCurrentIndex(index)
+        tools_gw.scroll_text_edit(dlg.tab_log_txt_infolog, to_end=False)
 
         dlg.btn_save_dscenario.setEnabled(True)
 

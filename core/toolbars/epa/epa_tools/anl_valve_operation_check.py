@@ -148,9 +148,7 @@ class ValveOperationCheck:
             close=False,
             call_set_tabs_enabled=False,
         )
-        dlg.tab_log_txt_infolog.verticalScrollBar().setValue(
-            dlg.tab_log_txt_infolog.verticalScrollBar().maximum()
-        )
+        tools_gw.scroll_text_edit(dlg.tab_log_txt_infolog, to_end=True)
 
         # Update progress bar
         dlg.progress_bar.setValue(

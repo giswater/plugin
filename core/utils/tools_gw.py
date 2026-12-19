@@ -2535,6 +2535,68 @@ def load_layer_in_hidden_group(layer_name, key_column, add_to_toc=True, aux_conn
     return tools_qgis.get_layer_by_tablename(layer_name)
 
 
+# Latest scroll requested per log widget. A newer request cancels a pending one,
+# so a step that follows the last line cannot run after the finished report.
+_infolog_scroll_gen = {}
+
+
+def scroll_text_edit(widget, to_end=True):
+    """Scroll a QTextEdit to the last line, or back to the first line.
+
+    ``setText()`` follows the cursor on Windows and leaves the scrollbar at the
+    top on Linux. The range is also updated only after the document is laid
+    out, so the position is applied now and again on the next event-loop turn.
+    """
+    if widget is None:
+        return
+    try:
+        if isdeleted(widget):
+            return
+    except RuntimeError:
+        return
+
+    key = id(widget)
+    gen = _infolog_scroll_gen.get(key, 0) + 1
+    _infolog_scroll_gen[key] = gen
+
+    def _apply():
+        if _infolog_scroll_gen.get(key) != gen:
+            return
+        try:
+            if isdeleted(widget):
+                return
+            bar = widget.verticalScrollBar()
+            if bar is None:
+                return
+            bar.setValue(bar.maximum() if to_end else 0)
+        except RuntimeError:
+            return
+
+    _apply()
+    QTimer.singleShot(0, _apply)
+
+
+def _infolog_follows_end(previous, shown, reset_text):
+    """True: follow the last line. False: show the first line. None: leave the scrollbar.
+
+    A growing log (Go2EPA steps and the other live logs) follows the end.
+    A text that replaces the previous one is a finished report and opens on its first line.
+    """
+    prev = (previous or "").rstrip("\n")
+    new = (shown or "").rstrip("\n")
+    if not prev:
+        if reset_text and new:
+            return False
+        return None
+    if not reset_text:
+        return True if len(new) > len(prev) else None
+    if new.startswith(prev) and len(new) > len(prev):
+        return True
+    if not new.startswith(prev):
+        return False
+    return None
+
+
 def fill_tab_log(dialog, data, force_tab=True, reset_text=True, tab_idx=1, call_set_tabs_enabled=True, close=True, end="\n"):
     """
     Populate txt_infolog QTextEdit widget
@@ -2552,6 +2614,7 @@ def fill_tab_log(dialog, data, force_tab=True, reset_text=True, tab_idx=1, call_
     text = tools_qt.get_text(dialog, 'tab_log_txt_infolog', return_string_null=False)
     if text is None:
         text = ""
+    previous = text
 
     if reset_text:
         text = ""
@@ -2565,7 +2628,8 @@ def fill_tab_log(dialog, data, force_tab=True, reset_text=True, tab_idx=1, call_
                 else:
                     text += end
 
-    tools_qt.set_widget_text(dialog, 'tab_log_txt_infolog', text + end)
+    shown = text + end
+    tools_qt.set_widget_text(dialog, 'tab_log_txt_infolog', shown)
     infolog_widget = dialog.findChild(QTextEdit, 'tab_log_txt_infolog')
     if infolog_widget:
         infolog_widget.setReadOnly(True)
@@ -2574,7 +2638,7 @@ def fill_tab_log(dialog, data, force_tab=True, reset_text=True, tab_idx=1, call_
     qtabwidget = dialog.findChild(QTabWidget, 'mainTab')
     if qtabwidget is not None:
         qtabwidget.setTabEnabled(qtabwidget.count() - 1, True)
-        if change_tab and qtabwidget is not None:
+        if change_tab:
             qtabwidget.setCurrentIndex(tab_idx)
         if call_set_tabs_enabled:
             set_tabs_enabled(dialog)
@@ -2597,6 +2661,11 @@ def fill_tab_log(dialog, data, force_tab=True, reset_text=True, tab_idx=1, call_
         except AttributeError:
             # Control if btn_cancel exist
             pass
+
+    if infolog_widget is not None:
+        follow_end = _infolog_follows_end(previous, shown, reset_text)
+        if follow_end is not None:
+            scroll_text_edit(infolog_widget, follow_end)
 
     return text, change_tab
 

@@ -150,9 +150,7 @@ class GwGo2IberTask(GwTask):
         else:
             txt_infolog.setText(f"{cur_text}{end_line}")
         txt_infolog.show()
-        # Scroll to the bottom
-        scrollbar = txt_infolog.verticalScrollBar()
-        scrollbar.setValue(scrollbar.maximum())
+        tools_gw.scroll_text_edit(txt_infolog, to_end=True)
 
     def finished(self, result):
 

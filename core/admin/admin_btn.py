@@ -1511,6 +1511,8 @@ class GwAdminButton:
             if log_idx >= 0:
                 main_tab.setTabEnabled(log_idx, True)
                 main_tab.setCurrentIndex(log_idx)
+        if log_widget is not None:
+            tools_gw.scroll_text_edit(log_widget, to_end=False)
 
     def _on_builder_done_update(self, result):
         schema_name = self._get_schema_name()
