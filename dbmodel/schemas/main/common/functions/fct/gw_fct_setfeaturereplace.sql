@@ -110,6 +110,7 @@ v_link text;
 v_nodetype text;
 v_check_featurecat_id boolean;
 v_keep_sys_code boolean;
+v_keep_asset_id boolean;
 v_keep_customer_code boolean;
 v_excluded_columns text;
 
@@ -139,6 +140,8 @@ BEGIN
 	v_feature_type_new = ((p_data ->>'data')::json->>'feature_type_new')::text;
 	v_featurecat_id_new = ((p_data ->>'data')::json->>'featurecat_id')::text;
 	v_keep_sys_code = COALESCE(((p_data ->>'data')::json->>'keep_sys_code')::boolean, false);
+	-- Missing key keeps the previous behaviour: asset_id was always copied.
+	v_keep_asset_id = COALESCE(((p_data ->>'data')::json->>'keep_asset_id')::boolean, true);
 	v_keep_customer_code = COALESCE(((p_data ->>'data')::json->>'keep_customer_code')::boolean, false);
 
 	EXECUTE format('SELECT 1 FROM cat_%I WHERE %I_type = %L AND id = %L', v_feature_type, v_feature_type, v_feature_type_new, v_featurecat_id_new) INTO v_check_featurecat_id;
@@ -387,6 +390,9 @@ BEGIN
 			''created_at'',''created_by'',''updated_at'',''updated_by''';
 		IF v_keep_sys_code IS NOT TRUE THEN
 			v_excluded_columns := v_excluded_columns || ',''sys_code''';
+		END IF;
+		IF v_keep_asset_id IS NOT TRUE THEN
+			v_excluded_columns := v_excluded_columns || ',''asset_id''';
 		END IF;
 		IF v_feature_type = 'connec' AND v_keep_customer_code IS NOT TRUE THEN
 			v_excluded_columns := v_excluded_columns || ',''customer_code''';

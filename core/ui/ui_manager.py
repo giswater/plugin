@@ -184,6 +184,15 @@ class GwArcFusionUi(GwDialog, FORM_CLASS):
     UINAME = UINAME
 
 
+UINAME = "arc_divide"
+FORM_CLASS = _get_ui_class(f'{UINAME}.ui', f'{CONTEXT}')
+
+
+class GwArcDivideUi(GwDialog, FORM_CLASS):
+    CONTEXT = CONTEXT
+    UINAME = UINAME
+
+
 UINAME = "auxcircle"
 FORM_CLASS = _get_ui_class(f'{UINAME}.ui', f'{CONTEXT}')
 

@@ -11,7 +11,7 @@ SET client_min_messages TO WARNING;
 
 SET search_path = "SCHEMA_NAME", public, pg_catalog;
 
-SELECT plan(10);
+SELECT plan(14);
 
 -- Create roles for testing
 CREATE USER plan_user;
@@ -32,18 +32,40 @@ GRANT role_basic to basic_user;
 -- Stamp legacy audit on the source arc so replace must not copy them (#967)
 UPDATE arc
 SET created_at = '2020-01-01 12:00:00+00', created_by = 'legacy_user',
-	updated_at = '2020-06-15 12:00:00+00', updated_by = 'legacy_updater'
+	updated_at = '2020-06-15 12:00:00+00', updated_by = 'legacy_updater',
+	asset_id = 'ASSET-OLD', sys_code = 'SYS-OLD'
 WHERE arc_id = '113854';
 
 CREATE TEMP TABLE _replace_result AS
 SELECT gw_fct_setfeaturereplace($${"client":{"device":4, "lang":"", "infoType":1, "epsg":25831}, "form":{}, "feature":{"type":"arc"},
     "data":{"filterFields":{}, "pageInfo":{}, "old_feature_id":"113854", "feature_type_new":"PIPE", "featurecat_id":"FD150",
-    "workcat_id_end":"work1", "enddate":"2017-12-06", "keep_elements":"False", "keep_epa_values":"False"}}$$)::json AS result;
+    "workcat_id_end":"work1", "enddate":"2017-12-06", "keep_elements":"False", "keep_epa_values":"False",
+    "keep_asset_id":"False", "keep_sys_code":"True"}}$$)::json AS result;
 
 SELECT is(
     (SELECT result->>'status' FROM _replace_result),
     'Accepted',
     'Check if gw_fct_setfeaturereplace returns status "Accepted"'
+);
+
+SELECT is(
+    (SELECT asset_id FROM arc WHERE arc_id = (
+        SELECT (result->'body'->'data'->>'featureId')::int8 FROM _replace_result)),
+    NULL,
+    'keep_asset_id false leaves asset_id null on the new arc'
+);
+
+SELECT is(
+    (SELECT sys_code FROM arc WHERE arc_id = (
+        SELECT (result->'body'->'data'->>'featureId')::int8 FROM _replace_result)),
+    'SYS-OLD',
+    'keep_sys_code true copies sys_code onto the new arc'
+);
+
+SELECT is(
+    (SELECT asset_id FROM arc WHERE arc_id = '113854'),
+    'ASSET-OLD',
+    'keep_asset_id false leaves asset_id on the obsolete arc'
 );
 
 SELECT is(
@@ -136,6 +158,21 @@ SELECT is(
             SELECT (result->'body'->'data'->>'featureId')::int8 FROM _replace_prv))),
     15.00,
     'presszone.head is top_elev + pressure_exit of the new PRV'
+);
+
+UPDATE arc SET asset_id = 'ASSET-KEEP', sys_code = 'SYS-KEEP' WHERE arc_id = '2067';
+
+CREATE TEMP TABLE _replace_keep_asset AS
+SELECT gw_fct_setfeaturereplace($${"client":{"device":4, "lang":"", "infoType":1, "epsg":25831}, "form":{}, "feature":{"type":"arc"},
+    "data":{"filterFields":{}, "pageInfo":{}, "old_feature_id":"2067", "feature_type_new":"PIPE", "featurecat_id":"FD150",
+    "workcat_id_end":"work1", "enddate":"2017-12-06", "keep_elements":"False", "keep_epa_values":"False",
+    "keep_asset_id":"True", "keep_sys_code":"False"}}$$)::json AS result;
+
+SELECT is(
+    (SELECT asset_id FROM arc WHERE arc_id = (
+        SELECT (result->'body'->'data'->>'featureId')::int8 FROM _replace_keep_asset)),
+    'ASSET-KEEP',
+    'keep_asset_id true copies asset_id onto the new arc'
 );
 
 -- Finish the test
