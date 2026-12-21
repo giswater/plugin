@@ -3060,7 +3060,8 @@ def build_dialog_info(dialog, result, my_json=None, layout_positions=None, tab_n
 
     # Enable/Disable actions based on global and static rules
     static_actions = ('actionEdit', 'actionCentered', 'actionLink', 'actionHelp',
-                      'actionSection', 'actionOrifice', 'actionOutlet', 'actionPump', 'actionWeir', 'actionDemand')
+                      'actionSection', 'actionOrifice', 'actionOutlet', 'actionPump', 'actionWeir', 'actionDemand',
+                      'actionSetToArc')
 
     for action in actions_list:
         if action.objectName() not in static_actions:
