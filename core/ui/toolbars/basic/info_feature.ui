@@ -238,10 +238,10 @@
            <string>Dscenario</string>
           </property>
           <property name="collapsed" stdset="0">
-           <bool>true</bool>
+           <bool>false</bool>
           </property>
           <property name="saveCollapsedState" stdset="0">
-           <bool>true</bool>
+           <bool>false</bool>
           </property>
           <layout class="QGridLayout" name="gridLayout_13">
            <item row="1" column="0">
