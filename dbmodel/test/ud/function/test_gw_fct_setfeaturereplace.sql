@@ -11,7 +11,7 @@ SET client_min_messages TO WARNING;
 
 SET search_path = "SCHEMA_NAME", public, pg_catalog;
 
-SELECT plan(6);
+SELECT plan(8);
 
 -- Create roles for testing
 CREATE USER plan_user;
@@ -32,13 +32,15 @@ GRANT role_basic to basic_user;
 -- Stamp legacy audit on the source arc so replace must not copy them (#967)
 UPDATE arc
 SET created_at = '2020-01-01 12:00:00+00', created_by = 'legacy_user',
-	updated_at = '2020-06-15 12:00:00+00', updated_by = 'legacy_updater'
+	updated_at = '2020-06-15 12:00:00+00', updated_by = 'legacy_updater',
+	asset_id = 'ASSET-OLD', sys_code = 'SYS-OLD'
 WHERE arc_id = '154';
 
 CREATE TEMP TABLE _replace_result AS
 SELECT gw_fct_setfeaturereplace($${"client":{"device":4, "lang":"", "infoType":1, "epsg":25831}, "form":{}, "feature":{"type":"arc"},
     "data":{"filterFields":{}, "pageInfo":{}, "old_feature_id":"154", "feature_type_new":"WACCEL", "featurecat_id":"WACCEL-CC020",
-    "workcat_id_end":"work1", "enddate":"2024-08-27", "keep_elements":"False", "keep_epa_values":"True", "keep_asset_id":"True"}}$$)::json AS result;
+    "workcat_id_end":"work1", "enddate":"2024-08-27", "keep_elements":"False", "keep_epa_values":"True",
+    "keep_asset_id":"True", "keep_sys_code":"False"}}$$)::json AS result;
 
 SELECT is(
     (SELECT result->>'status' FROM _replace_result),
@@ -64,6 +66,20 @@ SELECT ok(
         SELECT (result->'body'->'data'->>'featureId')::int8 FROM _replace_result))
     IS DISTINCT FROM '2020-01-01 12:00:00+00'::timestamptz,
     'New arc gets fresh created_at, not copied from old'
+);
+
+SELECT is(
+    (SELECT asset_id FROM arc WHERE arc_id = (
+        SELECT (result->'body'->'data'->>'featureId')::int8 FROM _replace_result)),
+    'ASSET-OLD',
+    'keep_asset_id true copies asset_id onto the new arc'
+);
+
+SELECT is(
+    (SELECT sys_code FROM arc WHERE arc_id = (
+        SELECT (result->'body'->'data'->>'featureId')::int8 FROM _replace_result)),
+    NULL,
+    'keep_sys_code false leaves sys_code null on the new arc'
 );
 
 -- Column itself NULL (the real bug): disable/restore must not rewrite invalid JSON.
