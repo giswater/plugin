@@ -35,6 +35,7 @@ v_version text;
 v_fid integer = 385;
 v_timsertype text;
 v_count integer = 0;
+v_first_row boolean = true;
 
 
 BEGIN
@@ -56,8 +57,20 @@ BEGIN
 	PERFORM setval('SCHEMA_NAME.inp_timeseries_value_id_seq', (SELECT max(id) FROM inp_timeseries_value), true);
 
   	-- starting process
- 	FOR rec_csv IN SELECT * FROM temp_csv WHERE cur_user = CURRENT_USER AND fid = v_fid
+ 	FOR rec_csv IN SELECT * FROM temp_csv WHERE cur_user = CURRENT_USER AND fid = v_fid ORDER BY id
 	LOOP
+		IF v_first_row THEN
+			v_first_row := false;
+			-- The CSV dialog can pass the header through as the first row.
+			IF ARRAY[rec_csv.csv1, rec_csv.csv2, rec_csv.csv3, rec_csv.csv5,
+			         rec_csv.csv6, rec_csv.csv7, rec_csv.csv8, rec_csv.csv9]
+			   = ARRAY['timseries', 'timser_type', 'times_type', 'expl_id',
+			           'date', 'hour', 'time', 'value']
+			   AND rec_csv.csv4 IN ('descript', 'idval') THEN
+				CONTINUE;
+			END IF;
+		END IF;
+
 		IF rec_csv.csv1 IS NOT NULL THEN -- to control those null rows because user has a bad structured csv file (common last lines)
 
 			IF rec_csv.csv1 NOT IN (SELECT id FROM inp_timeseries) THEN
@@ -67,8 +80,8 @@ BEGIN
 				VALUES (v_fid, v_result_id, 1, concat('INFO: Timeseries id (',rec_csv.csv1,') have been imported succesfully'), rec_csv.csv1);
 
 				-- insert inp_timeseries
-				INSERT INTO inp_timeseries (id, timser_type, times_type, descript, expl_id, log, addparam)
-				VALUES (rec_csv.csv1, rec_csv.csv2, rec_csv.csv3, rec_csv.csv4, rec_csv.csv5::integer, concat('Insert by ',CURRENT_USER,' on ', substring(now()::text,0,20)), rec_csv.csv6::json);
+				INSERT INTO inp_timeseries (id, timser_type, times_type, descript, expl_id, log)
+				VALUES (rec_csv.csv1, rec_csv.csv2, rec_csv.csv3, rec_csv.csv4, rec_csv.csv5::integer, concat('Insert by ',CURRENT_USER,' on ', substring(now()::text,0,20)));
 
 				-- insert into inp_timeseries_value
 				IF rec_csv.csv3 = 'ABSOLUTE' THEN
@@ -79,13 +92,12 @@ BEGIN
 					(rec_csv.csv1, rec_csv.csv8, rec_csv.csv9::float);
 				END IF;
 
-				v_timsertype = rec_csv.csv3;
-
 				v_count = v_count + 1;
 
 			ELSIF rec_csv.csv1 IN (SELECT id FROM inp_timeseries) AND rec_csv.csv1 IN (SELECT table_id FROM audit_check_data WHERE fid = v_fid AND cur_user = CURRENT_USER)   THEN
 
 				-- insert into inp_timeseries_value
+				SELECT times_type INTO v_timsertype FROM inp_timeseries WHERE id = rec_csv.csv1;
 				IF v_timsertype = 'ABSOLUTE' THEN
 					INSERT INTO inp_timeseries_value (timser_id, date, hour, value) VALUES
 					(rec_csv.csv1, rec_csv.csv6, rec_csv.csv7, rec_csv.csv9::float);
