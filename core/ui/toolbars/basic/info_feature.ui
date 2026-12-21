@@ -642,7 +642,6 @@
    <addaction name="actionCatalog"/>
    <addaction name="actionWorkcat"/>
    <addaction name="actionMapZone"/>
-   <addaction name="actionSetToArc"/>
    <addaction name="actionGetArcId"/>
    <addaction name="actionGetParentId"/>
    <addaction name="separator"/>
