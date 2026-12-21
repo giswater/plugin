@@ -17,10 +17,10 @@ from qgis.core import QgsEditFormConfig
 
 from qgis.PyQt.sip import isdeleted
 
-from qgis.PyQt.QtCore import pyqtSignal, QDate, QObject, Qt, QRegularExpression, QDateTime, QTimer
-from qgis.PyQt.QtGui import QColor, QStandardItem, QStandardItemModel, QCursor
+from qgis.PyQt.QtCore import pyqtSignal, QDate, QObject, Qt, QRegularExpression, QDateTime, QTimer, QSize
+from qgis.PyQt.QtGui import QColor, QCursor, QIcon, QStandardItem, QStandardItemModel
 from qgis.PyQt.QtWidgets import QAction, QCheckBox, QComboBox, QCompleter, QDoubleSpinBox, \
-    QGridLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QSizePolicy, \
+    QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QSizePolicy, \
     QSpinBox, QSpacerItem, QTableView, QTabWidget, QWidget, QTextEdit, QRadioButton, QToolBox, \
     QMenu, QToolButton, QTableWidget, QDialog, QHeaderView
 from qgis.core import QgsApplication, QgsMapToPixel, QgsVectorLayer, QgsExpression, QgsFeatureRequest, \
@@ -513,6 +513,7 @@ class GwInfo(QObject):
         self.dlg_generic.dlg_closed.connect(self.rubber_band.reset)
         self.dlg_generic.dlg_closed.connect(self._roll_back)
         self.dlg_generic.dlg_closed.connect(self._disconnect_signals)
+        self._attach_clear_to_arc_buttons(self.dlg_generic)
         tools_gw.open_dialog(self.dlg_generic, dlg_name='info_generic')
 
         return result, self.dlg_generic
@@ -712,6 +713,8 @@ class GwInfo(QObject):
             self._apply_data_toolbox_labels(complet_result)
             self.dlg_cf.setWindowTitle(title)
 
+        QTimer.singleShot(0, partial(self._finish_to_arc_buttons, self.dlg_cf))
+
         # Check if audit schema exists
         sql = "SELECT schema_name FROM information_schema.schemata WHERE schema_name = 'audit'"
         rows = tools_db.get_rows(sql, log_info=False, commit=False)
@@ -881,6 +884,8 @@ class GwInfo(QObject):
 
                 # Populate dialog widgets using lytOrientation field
                 tools_gw.add_widget_combined(self.dlg_cf, field, label, widget, old_widget_pos)
+                if field.get('columnname') == 'to_arc':
+                    self._attach_clear_to_arc_widget(self.dlg_cf, widget, field.get('layoutname'))
 
             elif field['layoutname'] != 'lyt_none':
                 msg = "The field layoutname is not configured for"
@@ -903,6 +908,9 @@ class GwInfo(QObject):
                 epa_toolbox.setItemEnabled(1, True)
         except Exception:
             pass
+
+        self._attach_clear_to_arc_buttons(self.dlg_cf)
+        self._sync_set_to_arc_buttons(self.dlg_cf)
 
         if reload_epa:
             return
@@ -2144,7 +2152,8 @@ class GwInfo(QObject):
         try:
             actions_list = dialog.findChildren(QAction)
             static_actions = ('actionEdit', 'actionCentered', 'actionLink', 'actionHelp',
-                              'actionSection', 'actionOrifice', 'actionOutlet', 'actionWeir', 'actionDemand')
+                              'actionSection', 'actionOrifice', 'actionOutlet', 'actionWeir', 'actionDemand',
+                              'actionSetToArc')
 
             for action in actions_list:
                 if action.objectName() not in static_actions and action.objectName() != 'actionAudit':
@@ -2746,6 +2755,7 @@ class GwInfo(QObject):
 
         if enable_actions:
             self._enable_actions(dialog, self.action_edit.isChecked())
+        self._sync_set_to_arc_buttons(dialog)
 
     """ MANAGE TABS """
 
@@ -2759,11 +2769,8 @@ class GwInfo(QObject):
 
         # Tab 'Elements'
         if self.tab_main.widget(index_tab).objectName() == 'tab_elements' and not self.tab_element_loaded:
-            # Save grb_frelem_dscenario state
-            # FIXME: the intended behavior is to have it be collapsed the first time, but then save the state
             grb_dscenario = self.dlg_cf.findChild(QgsCollapsibleGroupBox, 'grb_frelem_dscenario')
             if grb_dscenario is not None:
-                grb_dscenario_state = grb_dscenario.isCollapsed()
                 grb_dscenario.setCollapsed(False)
             # Populate widgets
             self._manage_dlg_widgets(self.complet_result, self.complet_result['body']['data'], False, tab='tab_elements')
@@ -2771,9 +2778,6 @@ class GwInfo(QObject):
             # Init tab
             filter_fields = f'"{self.field_id}":{{"value":"{self.feature_id}","filterSign":"="}}'
             self._init_tab(self.complet_result, filter_fields)
-            # Restore grb_frelem_dscenario state
-            if grb_dscenario is not None:
-                grb_dscenario.setCollapsed(grb_dscenario_state)
             self.tab_element_loaded = True
         # Tab 'EPA'
         elif self.tab_main.widget(index_tab).objectName() == 'tab_epa' and not self.tab_epa_loaded:
@@ -3368,7 +3372,11 @@ class GwInfo(QObject):
                 dqa_id = "null"
 
             feature = f'"featureType":"{child_type}", "id":"{self.feature_id}"'
-            extras = (f'"arcId":"{feat_id}", "dmaId":"{dma_id}", "presszoneId":"{presszone_id}", "sectorId":"{sector_id}", '
+            if self._is_empty_to_arc(feat_id):
+                arc_json = 'null'
+            else:
+                arc_json = f'"{feat_id}"'
+            extras = (f'"arcId":{arc_json}, "dmaId":"{dma_id}", "presszoneId":"{presszone_id}", "sectorId":"{sector_id}", '
                       f'"dqaId":"{dqa_id}"')
             body = tools_gw.create_body(feature=feature, extras=extras)
             json_result = tools_gw.execute_procedure('gw_fct_settoarc', body)
@@ -3389,17 +3397,458 @@ class GwInfo(QObject):
             if epa_type and epa_type.lower() in ('valve', 'shortpipe', 'pump'):
                 self._reload_epa_tab(self.dlg_cf)
 
-        # Refresh to_arc and emit editingFinished signal
+        # Refresh to_arc without opening edit mode. editingFinished used to unlock the
+        # widget and run _accept, which checked the pencil when other fields were empty.
         widget = dialog.findChild(QWidget, widget_name)
         if widget:
-            tools_qt.set_widget_text(dialog, widget, str(feat_id))
-            if hasattr(widget, "editingFinished"):
-                widget.setReadOnly(False)
-                widget.editingFinished.emit()  # Emit signal to indicate value has changed
+            display = '' if self._is_empty_to_arc(feat_id) else str(feat_id)
+            tools_qt.set_widget_text(dialog, widget, display)
+            target_json = None
+            if simple and hasattr(self, 'my_json_add') and self.my_json_add is not None:
+                target_json = self.my_json_add
+            elif hasattr(self, 'my_json') and self.my_json is not None:
+                target_json = self.my_json
+            if target_json is not None:
+                columnname = widget.property('columnname') or 'to_arc'
+                if self._is_empty_to_arc(feat_id):
+                    target_json[str(columnname)] = None
+                else:
+                    tools_gw.get_values(dialog, widget, target_json, ignore_editability=True)
         else:
             msg = "Widget '{0}' not found in the dialog."
             msg_params = (widget_name,)
             tools_qgis.show_warning(msg, msg_params=msg_params)
+
+    def _is_empty_to_arc(self, feat_id):
+        return feat_id in (None, '', 'None', 'null')
+
+    def _clear_to_arc(self, dialog, widget_name):
+        """Clear the to_arc field without entering edit mode."""
+        widget = dialog.findChild(QWidget, widget_name)
+        current = tools_qt.get_text(dialog, widget, return_string_null=False) if widget else None
+        if self._is_empty_to_arc(current):
+            return
+        simple = bool(widget_name and widget_name.startswith('tab_none_'))
+        child_type = None
+        if getattr(self, 'complet_result', None):
+            child_type = self.complet_result.get('body', {}).get('feature', {}).get('childType')
+        self._set_to_arc(dialog, None, child_type, widget_name, simple=simple)
+
+    def _clear_to_arc_icon_size(self):
+        """Same footprint as info_feature toolBar (20x18)."""
+        return QSize(20, 18)
+
+    def _clear_to_arc_icon(self):
+        cached = getattr(self, '_gw_clear_to_arc_icon_cache', None)
+        if cached is not None and not cached.isNull():
+            return cached
+
+        # 185 is 157 (set to arc) plus the bin, so clear reads as its own action.
+        icon = tools_gw.get_icon("185", log_info=False)
+        if icon is None or icon.isNull():
+            fallback = tools_gw.get_icon("112", log_info=False)
+            icon = fallback if fallback is not None else QIcon()
+
+        self._gw_clear_to_arc_icon_cache = icon
+        return icon
+
+    def _apply_clear_to_arc_visual(self, widget):
+        icon = self._clear_to_arc_icon()
+        widget.setIcon(icon)
+        if isinstance(widget, QPushButton):
+            widget.setIconSize(self._clear_to_arc_icon_size())
+
+    def _attach_clear_to_arc_buttons(self, dialog):
+        """Put a delete button next to every to_arc widget so the assigned arc can be cleared."""
+        if dialog is None or isdeleted(dialog):
+            return
+        candidates = []
+        for widget_name in ('tab_data_to_arc', 'tab_none_to_arc'):
+            widget = dialog.findChild(QWidget, widget_name)
+            if widget is not None:
+                candidates.append(widget)
+        for widget in dialog.findChildren(QWidget):
+            if widget in candidates:
+                continue
+            name = widget.objectName() or ''
+            if name.endswith('_btn_clear') or name.endswith('_btn_set') or name.endswith('_clear_wrap'):
+                continue
+            if widget.property('columnname') != 'to_arc' and not name.endswith('_to_arc'):
+                continue
+            if not isinstance(widget, (QLineEdit, QComboBox)):
+                continue
+            candidates.append(widget)
+
+        for widget in candidates:
+            self._attach_clear_to_arc_widget(dialog, widget)
+
+    def _attach_clear_to_arc_widget(self, dialog, widget, layout_name=None):
+        if widget is None or isdeleted(widget) or widget.property('_gw_has_clear_to_arc'):
+            return
+        if dialog.findChild(QPushButton, f"{widget.objectName()}_btn_clear"):
+            widget.setProperty('_gw_has_clear_to_arc', True)
+            return
+        if getattr(self, 'feature_type', None) == 'node' and (widget.objectName() or '').startswith('tab_data_'):
+            self._place_node_to_arc(dialog, widget)
+        if isinstance(widget, (QLineEdit, QComboBox)):
+            if self._place_clear_to_arc_button_in_layout(dialog, widget, layout_name):
+                return
+        if isinstance(widget, QLineEdit):
+            self._add_clear_to_arc_action(dialog, widget)
+
+    def _add_clear_to_arc_action(self, dialog, widget):
+        """Fallback when grid placement fails (hidden on readonly fields with custom stylesheet)."""
+        action_name = f"{widget.objectName()}_action_clear_to_arc"
+        for existing in widget.actions():
+            if existing.objectName() == action_name:
+                widget.setProperty('_gw_has_clear_to_arc', True)
+                return
+
+        action = QAction(widget)
+        action.setObjectName(action_name)
+        action.setIcon(self._clear_to_arc_icon())
+        title = "Clear to_arc"
+        action.setToolTip(tools_qt.tr(title))
+        action.triggered.connect(partial(self._clear_to_arc, dialog, widget.objectName()))
+        widget.addAction(action, QLineEdit.ActionPosition.TrailingPosition)
+        widget.setProperty('_gw_has_clear_to_arc', True)
+
+    def _finish_to_arc_buttons(self, dialog):
+        self._attach_clear_to_arc_buttons(dialog)
+        self._sync_set_to_arc_buttons(dialog)
+
+    def _make_set_to_arc_button(self, dialog, widget):
+        """Set-to-arc control, placed to the left of the clear button."""
+        btn_name = f"{widget.objectName()}_btn_set"
+        existing = dialog.findChild(QPushButton, btn_name)
+        if existing is not None:
+            return existing
+
+        btn = QPushButton(dialog)
+        btn.setObjectName(btn_name)
+        icon_size = self._clear_to_arc_icon_size()
+        btn.setFixedSize(icon_size)
+        btn.setIconSize(icon_size)
+        btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn.setFlat(True)
+        btn.setCheckable(True)
+        icon = tools_gw.get_icon("157", log_info=False)
+        if icon is not None and not icon.isNull():
+            btn.setIcon(icon)
+        title = "Set to arc"
+        btn.setToolTip(tools_qt.tr(title))
+        btn.clicked.connect(partial(self._on_set_to_arc_button, dialog, widget, btn))
+        btn.show()
+        return btn
+
+    def _on_set_to_arc_button(self, dialog, widget, button, checked=False):
+        """Start the same snap used by the Set to arc toolbar action."""
+        simple = (widget.objectName() or '').startswith('tab_none_')
+        option = 'set_to_arc_simple' if simple else 'set_to_arc'
+        child_type = None
+        if not simple and getattr(self, 'complet_result', None):
+            child_type = self.complet_result.get('body', {}).get('feature', {}).get('childType')
+        self.get_snapped_feature_id(dialog, button, 've_arc', option, widget.objectName(), child_type)
+
+    def _sync_set_to_arc_buttons(self, dialog):
+        """Keep Set to arc beside the field on every tab that shows to_arc."""
+        if dialog is None or isdeleted(dialog):
+            return
+        for button in dialog.findChildren(QPushButton):
+            if not (button.objectName() or '').endswith('_btn_set'):
+                continue
+            button.setVisible(True)
+            button.setEnabled(True)
+
+    def _make_clear_to_arc_button(self, dialog, widget):
+        btn = QPushButton(dialog)
+        btn.setObjectName(f"{widget.objectName()}_btn_clear")
+        icon_size = self._clear_to_arc_icon_size()
+        btn.setFixedSize(icon_size)
+        btn.setIconSize(icon_size)
+        btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn.setFlat(True)
+        self._apply_clear_to_arc_visual(btn)
+        title = "Clear to_arc"
+        btn.setToolTip(tools_qt.tr(title))
+        btn.clicked.connect(partial(self._clear_to_arc, dialog, widget.objectName()))
+        btn.show()
+        return btn
+
+    def _place_clear_to_arc_button_in_layout(self, dialog, widget, layout_name=None):
+        """Add a small button in the grid cell to the right of the to_arc field."""
+        btn_name = f"{widget.objectName()}_btn_clear"
+        if dialog.findChild(QPushButton, btn_name):
+            widget.setProperty('_gw_has_clear_to_arc', True)
+            return True
+
+        layout = dialog.findChild(QGridLayout, layout_name) if layout_name else None
+        idx = layout.indexOf(widget) if layout is not None else -1
+        if layout is None or idx < 0:
+            layout, idx = self._grid_cell_for_to_arc_widget(dialog, widget)
+        if layout is None or idx < 0:
+            return False
+
+        row, col, rowspan, colspan = layout.getItemPosition(idx)
+        btn_col = col + colspan
+        item_at_btn = layout.itemAtPosition(row, btn_col)
+        if item_at_btn is not None and item_at_btn.widget() is not None:
+            if item_at_btn.widget().objectName() == btn_name:
+                widget.setProperty('_gw_has_clear_to_arc', True)
+                return True
+            self._drop_to_arc_side_button(layout, row, btn_col)
+
+        # Keep the button inside the field cell so its right edge matches the widgets below.
+        self._wrap_clear_to_arc_button(dialog, widget, layout, idx)
+        return True
+
+    def _place_clear_to_arc_button(self, dialog, widget):
+        """Prefer a dedicated grid cell beside the field; fall back to an inline hbox wrap."""
+        wrap = widget.parentWidget()
+        if wrap is not None and (wrap.objectName() or '').endswith('_clear_wrap'):
+            if dialog.findChild(QPushButton, f"{widget.objectName()}_btn_clear"):
+                widget.setProperty('_gw_has_clear_to_arc', True)
+                return
+            hbox = wrap.layout()
+            if isinstance(hbox, QHBoxLayout):
+                btn = self._make_clear_to_arc_button(dialog, widget)
+                hbox.addWidget(btn, 0)
+                widget.setProperty('_gw_has_clear_to_arc', True)
+            return
+
+        layout, layout_item = self._grid_cell_for_to_arc_widget(dialog, widget)
+        if layout is None or layout_item is None:
+            return
+
+        row, col, rowspan, colspan = layout.getItemPosition(layout_item)
+        btn_col = col + colspan
+        item_at_btn = layout.itemAtPosition(row, btn_col)
+        if item_at_btn is not None and item_at_btn.widget() is not None:
+            if item_at_btn.widget().objectName() == f"{widget.objectName()}_btn_clear":
+                widget.setProperty('_gw_has_clear_to_arc', True)
+                return
+            self._drop_to_arc_side_button(layout, row, btn_col)
+
+        self._wrap_clear_to_arc_button(dialog, widget, layout, layout_item)
+
+    def _place_node_to_arc(self, dialog, widget):
+        """Put node to_arc in the second data column.
+
+        Forms with Closed and Broken keep it under those two. The rest keep it first.
+        """
+        target = dialog.findChild(QGridLayout, 'lyt_data_2')
+        if target is None:
+            return
+        source, idx = self._grid_cell_for_to_arc_widget(dialog, widget)
+        if source is None or idx < 0:
+            return
+
+        row, col, rowspan, colspan = source.getItemPosition(idx)
+        label = None
+        label_item = source.itemAtPosition(row, 0)
+        if label_item is not None and isinstance(label_item.widget(), QLabel):
+            label = label_item.widget()
+
+        anchor = self._last_row_for_columns(target, ('closed', 'broken'))
+        if anchor is None:
+            if source is target and row <= self._first_field_row(target, widget, label):
+                return
+            dest = 0
+        else:
+            dest = anchor + 1
+            if source is target and (row == dest or self._next_occupied_row(target, anchor) == row):
+                return
+
+        source.removeWidget(widget)
+        if label is not None:
+            source.removeWidget(label)
+        if anchor is None:
+            self._shift_grid_rows(target, 1)
+        else:
+            self._shift_grid_rows_from(target, dest, 1)
+        dest_col = col if source is target else 1
+        if label is not None:
+            target.addWidget(label, dest, 0)
+        target.addWidget(widget, dest, dest_col, rowspan, colspan)
+        target.setColumnStretch(1, 1)
+
+    def _first_field_row(self, layout, widget, label):
+        """Smallest row that already holds a field in this grid, ignoring @widget and its label."""
+        first = None
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            if item is None or item.widget() in (None, widget, label):
+                continue
+            if item.spacerItem() is not None:
+                continue
+            row, _col, _rowspan, _colspan = layout.getItemPosition(index)
+            if first is None or row < first:
+                first = row
+        return first if first is not None else 0
+
+    def _last_row_for_columns(self, layout, columns):
+        """Bottom-most grid row of a field whose column is in @columns."""
+        last = None
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            if item is None or item.widget() is None or isinstance(item.widget(), QLabel):
+                continue
+            child = item.widget()
+            column = child.property('columnname')
+            name = child.objectName() or ''
+            matched = column in columns or any(name.endswith('_' + col) for col in columns)
+            if not matched:
+                continue
+            row, _col, _rowspan, _colspan = layout.getItemPosition(index)
+            if last is None or row > last:
+                last = row
+        return last
+
+    def _next_occupied_row(self, layout, after_row):
+        """First row below @after_row that holds a widget."""
+        nxt = None
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            if item is None or item.widget() is None:
+                continue
+            row, _col, _rowspan, _colspan = layout.getItemPosition(index)
+            if row <= after_row:
+                continue
+            if nxt is None or row < nxt:
+                nxt = row
+        return nxt
+
+    def _shift_grid_rows(self, layout, delta):
+        """Move every cell down so row 0 is free."""
+        placed = []
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            if item is None:
+                continue
+            row, col, rowspan, colspan = layout.getItemPosition(index)
+            placed.append((item.widget(), item.spacerItem(), row, col, rowspan, colspan))
+        for widget, spacer, _row, _col, _rowspan, _colspan in placed:
+            if widget is not None:
+                layout.removeWidget(widget)
+            elif spacer is not None:
+                layout.removeItem(spacer)
+        for widget, spacer, row, col, rowspan, colspan in placed:
+            if widget is not None:
+                layout.addWidget(widget, row + delta, col, rowspan, colspan)
+            elif spacer is not None:
+                layout.addItem(spacer, row + delta, col, rowspan, colspan)
+
+    def _shift_grid_rows_from(self, layout, start, delta):
+        """Move cells at row @start and below down by @delta."""
+        placed = []
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            if item is None:
+                continue
+            row, col, rowspan, colspan = layout.getItemPosition(index)
+            if row < start:
+                continue
+            placed.append((item.widget(), item.spacerItem(), row, col, rowspan, colspan))
+        for widget, spacer, _row, _col, _rowspan, _colspan in placed:
+            if widget is not None:
+                layout.removeWidget(widget)
+            elif spacer is not None:
+                layout.removeItem(spacer)
+        for widget, spacer, row, col, rowspan, colspan in placed:
+            if widget is not None:
+                layout.addWidget(widget, row + delta, col, rowspan, colspan)
+            elif spacer is not None:
+                layout.addItem(spacer, row + delta, col, rowspan, colspan)
+
+    def _drop_to_arc_side_button(self, layout, row, col):
+        """Remove the icon-only button that sits in the cell beside to_arc."""
+        item = layout.itemAtPosition(row, col)
+        if item is None:
+            return False
+        neighbor = item.widget()
+        if not isinstance(neighbor, (QPushButton, QToolButton)):
+            return False
+        name = neighbor.objectName() or ''
+        if name.endswith('_btn_clear') or name.endswith('_btn_set'):
+            return False
+        if (neighbor.text() or '').strip():
+            return False
+        neighbor.hide()
+        layout.removeWidget(neighbor)
+        neighbor.deleteLater()
+        return True
+
+    def _grid_cell_for_to_arc_widget(self, dialog, widget):
+        """Return (QGridLayout, layout index) for the grid cell that contains @widget."""
+        for layout_name in (
+                'lyt_data_1', 'lyt_data_2', 'lyt_data_3',
+                'lyt_epa_data_1', 'lyt_epa_data_2'):
+            layout = dialog.findChild(QGridLayout, layout_name)
+            if layout is None:
+                continue
+            idx = layout.indexOf(widget)
+            if idx >= 0:
+                return layout, idx
+        for layout in dialog.findChildren(QGridLayout):
+            idx = layout.indexOf(widget)
+            if idx >= 0:
+                return layout, idx
+        wrap = widget.parentWidget()
+        if wrap is not None and (wrap.objectName() or '').endswith('_clear_wrap'):
+            for layout in dialog.findChildren(QGridLayout):
+                idx = layout.indexOf(wrap)
+                if idx >= 0:
+                    return layout, idx
+        return None, None
+
+    def _wrap_clear_to_arc_button(self, dialog, widget, parent_layout=None, idx=None):
+        if parent_layout is None or idx is None:
+            parent_layout, idx = self._find_widget_layout(widget)
+        if parent_layout is None or idx < 0 or not isinstance(parent_layout, QGridLayout):
+            return
+        row, col, rowspan, colspan = parent_layout.getItemPosition(idx)
+        parent_layout.removeWidget(widget)
+
+        widget.setMinimumWidth(0)
+        widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        set_btn = self._make_set_to_arc_button(dialog, widget)
+        btn = self._make_clear_to_arc_button(dialog, widget)
+        container = QWidget()
+        container.setObjectName(f"{widget.objectName()}_clear_wrap")
+        container.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        hbox = QHBoxLayout(container)
+        hbox.setContentsMargins(0, 0, 0, 0)
+        hbox.setSpacing(2)
+        hbox.addWidget(widget, 1)
+        hbox.addWidget(set_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        hbox.addWidget(btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        parent_layout.addWidget(container, row, col, rowspan, colspan)
+        widget.setProperty('_gw_has_clear_to_arc', True)
+        self._sync_set_to_arc_buttons(dialog)
+
+    def _find_widget_layout(self, widget, layout=None):
+        """Return (layout, index) for @widget, including nested layouts."""
+        if layout is None:
+            parent = widget.parentWidget()
+            if parent is None:
+                return None, -1
+            return self._find_widget_layout(widget, parent.layout())
+        if layout is None:
+            return None, -1
+        idx = layout.indexOf(widget)
+        if idx >= 0:
+            return layout, idx
+        for i in range(layout.count()):
+            item = layout.itemAt(i)
+            child = item.layout() if item is not None else None
+            if child is None:
+                continue
+            found, found_idx = self._find_widget_layout(widget, child)
+            if found is not None:
+                return found, found_idx
+        return None, -1
 
     def _cancel_snapping_tool(self, dialog, action):
 
@@ -4083,6 +4532,8 @@ def add_row_epa(tbl, view, tablename, pkey, dlg, dlg_title, force_action, **kwar
     action_set_to_arc.triggered.connect(
         partial(info.get_snapped_feature_id, info.add_dlg, action_set_to_arc, 've_arc', 'set_to_arc_simple', 'tab_none_to_arc',
                 None))
+    info._attach_clear_to_arc_buttons(info.add_dlg)
+    info._sync_set_to_arc_buttons(info.add_dlg)
 
 
 def refresh_epa_tbl(tblview, dlg, **kwargs):

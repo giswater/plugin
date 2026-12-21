@@ -85,8 +85,8 @@ BEGIN
 		v_feature_id = (SELECT node_id FROM man_frelem WHERE element_id = v_element_id);
 	END IF;
 
-	-- check if to_arc is connected with node
-	IF v_element_id IS NULL AND v_arc_id NOT IN (SELECT arc_id FROM arc WHERE node_1 = v_feature_id AND state > 0 UNION SELECT arc_id FROM arc WHERE node_2 = v_feature_id AND state > 0) THEN
+	-- check if to_arc is connected with node (skip when clearing)
+	IF v_arc_id IS NOT NULL AND v_element_id IS NULL AND v_arc_id NOT IN (SELECT arc_id FROM arc WHERE node_1 = v_feature_id AND state > 0 UNION SELECT arc_id FROM arc WHERE node_2 = v_feature_id AND state > 0) THEN
 		EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
                     "data":{"message":"3272", "function":"3006","parameters":null}}$$);';
 	END IF;
@@ -116,8 +116,8 @@ BEGIN
 
 	END IF;
 
-	-- graphconfig for mapzones
-	IF v_graphdelim && ARRAY['SECTOR','PRESSZONE','DMA','DQA', 'DWFZONE', 'DRAINZONE'] THEN
+	-- graphconfig for mapzones (skip when clearing to_arc)
+	IF v_arc_id IS NOT NULL AND v_graphdelim && ARRAY['SECTOR','PRESSZONE','DMA','DQA', 'DWFZONE', 'DRAINZONE'] THEN
 
 		--define list of mapzones to be set
 		SELECT array_agg(lower(unnest)) INTO v_mapzone_array FROM unnest(v_graphdelim);
@@ -169,6 +169,10 @@ BEGIN
 			END IF;
 		   END IF;
 		END LOOP;
+	ELSIF v_arc_id IS NULL THEN
+		v_level = 0;
+		INSERT INTO audit_check_data (fid, criticity, error_message)
+		VALUES (359,1, concat('Cleared to_arc for ', v_feature_type,' ', v_feature_id, '.'));
 	ELSE
 		v_level = 0;
 		INSERT INTO audit_check_data (fid, criticity, error_message)
