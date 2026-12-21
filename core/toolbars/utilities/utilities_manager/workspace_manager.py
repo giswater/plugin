@@ -11,7 +11,9 @@ from functools import partial
 
 from qgis.PyQt.QtGui import QRegularExpressionValidator, QStandardItemModel, QPixmap
 from qgis.PyQt.QtCore import QRegularExpression, QItemSelectionModel
-from qgis.PyQt.QtWidgets import QLineEdit, QPlainTextEdit, QCheckBox, QAbstractItemView, QTableView, QApplication
+from qgis.PyQt.QtWidgets import (
+    QLineEdit, QPlainTextEdit, QCheckBox, QAbstractItemView, QTableView, QApplication, QSplitter
+)
 from qgis.core import Qgis
 
 from ...dialog import GwAction
@@ -69,6 +71,12 @@ class GwWorkspaceManagerButton(GwAction):
 
         self.dlg_workspace_manager.btn_cancel.clicked.connect(partial(tools_gw.close_dialog, self.dlg_workspace_manager))
         self.dlg_workspace_manager.rejected.connect(partial(tools_gw.save_settings, self.dlg_workspace_manager))
+
+        splitter = self.dlg_workspace_manager.findChild(QSplitter, "workspace_manager_splitter")
+        if splitter is not None:
+            splitter.setChildrenCollapsible(False)
+            splitter.setStretchFactor(0, 3)
+            splitter.setStretchFactor(1, 1)
 
         # Open dialog
         tools_gw.open_dialog(self.dlg_workspace_manager, 'workspace_manager')
