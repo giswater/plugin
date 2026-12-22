@@ -156,3 +156,8 @@ CREATE TRIGGER gw_trg_activity_user_bump AFTER INSERT ON audit.activity
 DROP TRIGGER IF EXISTS gw_trg_activity_user_bump ON audit.error CASCADE;
 CREATE TRIGGER gw_trg_activity_user_bump AFTER INSERT ON audit.error
     FOR EACH ROW EXECUTE FUNCTION audit.gw_trg_activity_user_bump();
+
+ALTER TABLE audit.error ADD COLUMN IF NOT EXISTS body jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+-- Column INSERT only, same as above. body carries the session, the tool and the ids.
+GRANT INSERT (body) ON audit.error TO role_basic;
