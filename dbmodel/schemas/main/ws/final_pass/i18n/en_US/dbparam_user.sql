@@ -274,7 +274,6 @@ UPDATE sys_param_user AS t SET label = v.label, descript = v.descript FROM (
     ('qgis_layers_set_propierties', 'QGIS initproject set layer propierties:', 'If true, qgis starts setting all layers with appropiate settigs from config_form_fields'),
     ('utils_debug_mode', 'Debug mode:', 'Variable to configure the debug mode of user'),
     ('utils_formlabel_show_columname', 'Label with column_id on api forms:', 'Use column_id in spite of label to see the widget on api forms'),
-    ('utils_psector_strategy', 'Value for psector strategy:', 'Psector strategy'),
     ('utils_transaction_mode', 'Transaction mode', 'Gets the transaction mode on functions')
 ) AS v(id, label, descript)
 WHERE t.id = v.id;
