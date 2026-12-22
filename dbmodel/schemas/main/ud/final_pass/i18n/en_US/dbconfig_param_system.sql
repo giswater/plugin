@@ -23,7 +23,6 @@ UPDATE config_param_system AS t SET label = v.label, descript = v.descript FROM 
     ('admin_manage_cat_feature', 'Manage cat_feature:', 'Manage updates of cat_feature and related views'),
     ('admin_message_debug', 'Admin message debug:', 'It allows debug on message with more detailed log'),
     ('admin_node_code_on_arc', 'Show final nodes'' code on arc''s form:', 'If true, on codes of final nodes will be visible on arc''s form. If false, node_id would be displayed'),
-    ('admin_python_folderpath', 'Folder path for python:', 'Folder to path for python'),
     ('admin_raster_dem', 'Raster DEM:', 'Use raster DEM for elevation values'),
     ('admin_schema_cm', NULL, 'System parameter which identifies existing schema cm linked to a parent schemas'),
     ('admin_schema_info', 'Schema manager:', 'Basic information about schema'),
