@@ -85,3 +85,40 @@ def test_skips_release_metadata_commit_on_top(repo: Path) -> None:
         )
         == push_tip
     )
+
+
+def _merge_pr(repo: Path, name: str, file: str, content: str) -> str:
+    base = _git(repo, "branch", "--show-current")
+    _git(repo, "switch", "-c", name)
+    (repo / file).write_text(content, encoding="utf-8")
+    _git(repo, "add", file)
+    _git(repo, "commit", "-m", f"change {file}")
+    _git(repo, "switch", base)
+    _git(repo, "merge", "--no-ff", "-m", f"Merge {name}", name)
+    return _git(repo, "rev-parse", "HEAD")
+
+
+def test_verifies_the_merge_of_a_dbmodel_pr(repo: Path) -> None:
+    merge_sha = _merge_pr(repo, "fix/db", "dbmodel/schema.sql", "v2\n")
+
+    (repo / "CHANGELOG.md").write_text("# Changelog\n\n## [1.0.1]\n", encoding="utf-8")
+    _git(repo, "commit", "-am", "chore(release): prepare 1.0.1")
+
+    assert (
+        resolve_dbmodel_ci_verification_sha(
+            repo, since_tag="v1.0.0", end=_git(repo, "rev-parse", "HEAD")
+        )
+        == merge_sha
+    )
+
+
+def test_skips_the_merge_of_a_pr_without_dbmodel_changes(repo: Path) -> None:
+    dbmodel_merge = _merge_pr(repo, "fix/db", "dbmodel/schema.sql", "v2\n")
+    docs_merge = _merge_pr(repo, "docs", "README.md", "docs\n")
+
+    assert (
+        resolve_dbmodel_ci_verification_sha(
+            repo, since_tag="v1.0.0", end=docs_merge
+        )
+        == dbmodel_merge
+    )
