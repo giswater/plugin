@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Editing a WS node updates `custom_top_elev` only when it changes, so unrelated edits do not fire its triggers.
 - Arc fusion lists only active arc catalogs. When both arcs share an inactive catalog the combo stays empty instead of picking another one.
 - CIBS integration renames and re-links the remaining parent tables and foreign keys.
+- Arc divide keeps `exit_id` on links that exit on a node. It was overwritten with the id of the new arc.
+- Edits in the EPA tables of the info form are saved with the SQL column name instead of the translated header.
+- Creating or duplicating a netscenario copies `expl_id`, `muni_id` and `sector_id` to its dma and presszone rows.
+- A netscenario mapzone in conflict clears its old polygon, and the conflict layers load even when their style fails.
+- When a node becomes a valve and already has an `inp_valve` row, empty fields take the `epa_valve_vdefault_*` values.
 
 ## [4.18.0] - 2026-11-26
 
