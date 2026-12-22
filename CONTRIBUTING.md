@@ -81,7 +81,7 @@ Once finished, open a PR. GitHub fills the [pull request template](.github/PULL_
 
 1. Every change starts as a PR to `main`. Do not push to `main` or `release/*`.
 2. Label the PR with `backport release/X.Y` for each line that needs it, or `no-backport`. A fix that goes to the LTR also goes to every newer supported line.
-3. On merge, a bot opens one PR per label. Review and merge them like any other PR. If the cherry-pick conflicts, the bot comments the commands to run: use `git cherry-pick -x` on a branch from `release/X.Y` and open the PR by hand. For a PR from a fork, a maintainer runs the Backport workflow with the PR number.
+3. On merge, a bot opens one PR per label. Review and merge them like any other PR. If the cherry-pick conflicts, the bot opens a draft PR with the conflict markers committed and comments how to finish it: resolve them, cherry-pick any commit left, and mark the PR as ready. For a PR from a fork, a maintainer runs the Backport workflow with the PR number.
 
 SQL patches need one more step, because an upgrade only runs the folders newer than the schema version:
 
