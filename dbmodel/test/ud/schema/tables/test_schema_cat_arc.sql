@@ -35,7 +35,7 @@ SELECT columns_are(
 SELECT col_type_is('cat_arc', 'id', 'varchar(30)', 'Column id should be varchar(30)');
 SELECT col_type_is('cat_arc', 'arc_type', 'text', 'Column arc_type should be text');
 SELECT col_type_is('cat_arc', 'matcat_id', 'varchar(16)', 'Column matcat_id should be varchar(16)');
-SELECT col_type_is('cat_arc', 'shape', 'varchar(16)', 'Column shape should be varchar(16)');
+SELECT col_type_is('cat_arc', 'shape', 'varchar(30)', 'Column shape should be varchar(30)');
 SELECT col_type_is('cat_arc', 'geom1', 'numeric(12,4)', 'Column geom1 should be numeric(12,4)');
 SELECT col_type_is('cat_arc', 'geom2', 'numeric(12,4)', 'Column geom2 should be numeric(12,4)');
 SELECT col_type_is('cat_arc', 'geom3', 'numeric(12,4)', 'Column geom3 should be numeric(12,4)');
@@ -47,8 +47,8 @@ SELECT col_type_is('cat_arc', 'geom8', 'numeric(12,4)', 'Column geom8 should be 
 SELECT col_type_is('cat_arc', 'geom_r', 'varchar(20)', 'Column geom_r should be varchar(20)');
 SELECT col_type_is('cat_arc', 'descript', 'varchar(255)', 'Column descript should be varchar(255)');
 SELECT col_type_is('cat_arc', 'link', 'varchar(512)', 'Column link should be varchar(512)');
-SELECT col_type_is('cat_arc', 'brand_id', 'varchar(30)', 'Column brand_id should be varchar(30)');
-SELECT col_type_is('cat_arc', 'model_id', 'varchar(30)', 'Column model_id should be varchar(30)');
+SELECT col_type_is('cat_arc', 'brand_id', 'varchar(50)', 'Column brand_id should be varchar(50)');
+SELECT col_type_is('cat_arc', 'model_id', 'varchar(50)', 'Column model_id should be varchar(50)');
 SELECT col_type_is('cat_arc', 'svg', 'varchar(50)', 'Column svg should be varchar(50)');
 SELECT col_type_is('cat_arc', 'z1', 'numeric(12,2)', 'Column z1 should be numeric(12,2)');
 SELECT col_type_is('cat_arc', 'z2', 'numeric(12,2)', 'Column z2 should be numeric(12,2)');
@@ -57,9 +57,9 @@ SELECT col_type_is('cat_arc', 'area', 'numeric(12,4)', 'Column area should be nu
 SELECT col_type_is('cat_arc', 'estimated_depth', 'numeric(12,2)', 'Column estimated_depth should be numeric(12,2)');
 SELECT col_type_is('cat_arc', 'thickness', 'numeric(12,2)', 'Column thickness should be numeric(12,2)');
 SELECT col_type_is('cat_arc', 'cost_unit', 'varchar(3)', 'Column cost_unit should be varchar(3)');
-SELECT col_type_is('cat_arc', 'cost', 'varchar(16)', 'Column cost should be varchar(16)');
-SELECT col_type_is('cat_arc', 'm2bottom_cost', 'varchar(16)', 'Column m2bottom_cost should be varchar(16)');
-SELECT col_type_is('cat_arc', 'm3protec_cost', 'varchar(16)', 'Column m3protec_cost should be varchar(16)');
+SELECT col_type_is('cat_arc', 'cost', 'varchar(30)', 'Column cost should be varchar(30)');
+SELECT col_type_is('cat_arc', 'm2bottom_cost', 'varchar(30)', 'Column m2bottom_cost should be varchar(30)');
+SELECT col_type_is('cat_arc', 'm3protec_cost', 'varchar(30)', 'Column m3protec_cost should be varchar(30)');
 SELECT col_type_is('cat_arc', 'active', 'bool', 'Column active should be bool');
 SELECT col_type_is('cat_arc', 'label', 'varchar(255)', 'Column label should be varchar(255)');
 SELECT col_type_is('cat_arc', 'tsect_id', 'varchar(16)', 'Column tsect_id should be varchar(16)');

@@ -29,7 +29,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('v_ui_doc_x_workcat', 'doc_id', 'int4', 'Column doc_id should be int4');
-SELECT col_type_is('v_ui_doc_x_workcat', 'workcat_id', 'varchar(30)', 'Column workcat_id should be varchar(30)');
+SELECT col_type_is('v_ui_doc_x_workcat', 'workcat_id', 'varchar(255)', 'Column workcat_id should be varchar(255)');
 SELECT col_type_is('v_ui_doc_x_workcat', 'name', 'varchar(30)', 'Column name should be varchar(30)');
 SELECT col_type_is('v_ui_doc_x_workcat', 'doc_type', 'varchar(30)', 'Column doc_type should be varchar(30)');
 SELECT col_type_is('v_ui_doc_x_workcat', 'path', 'varchar(512)', 'Column path should be varchar(512)');

@@ -67,7 +67,7 @@ SELECT col_type_is('connec', 'omunit_id', 'int4', 'Column omunit_id should be in
 SELECT col_type_is('connec', 'minsector_id', 'int4', 'Column minsector_id should be int4');
 SELECT col_type_is('connec', 'drainzone_outfall', 'int4[]', 'Column drainzone_outfall should be int4[]');
 SELECT col_type_is('connec', 'dwfzone_outfall', 'int4[]', 'Column dwfzone_outfall should be int4[]');
-SELECT col_type_is('connec', 'soilcat_id', 'varchar(16)', 'Column soilcat_id should be varchar(16)');
+SELECT col_type_is('connec', 'soilcat_id', 'varchar(30)', 'Column soilcat_id should be varchar(30)');
 SELECT col_type_is('connec', 'function_type', 'varchar(50)', 'Column function_type should be varchar(50)');
 SELECT col_type_is('connec', 'category_type', 'varchar(50)', 'Column category_type should be varchar(50)');
 SELECT col_type_is('connec', 'location_type', 'varchar(50)', 'Column location_type should be varchar(50)');

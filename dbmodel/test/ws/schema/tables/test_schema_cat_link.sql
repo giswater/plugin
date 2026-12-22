@@ -50,9 +50,9 @@ SELECT col_type_is('cat_link', 'area', 'numeric(12,4)', 'Column area should be n
 SELECT col_type_is('cat_link', 'estimated_depth', 'numeric(12,2)', 'Column estimated_depth should be numeric(12,2)');
 SELECT col_type_is('cat_link', 'thickness', 'numeric(12,2)', 'Column thickness should be numeric(12,2)');
 SELECT col_type_is('cat_link', 'cost_unit', 'varchar(3)', 'Column cost_unit should be varchar(3)');
-SELECT col_type_is('cat_link', 'cost', 'varchar(16)', 'Column cost should be varchar(16)');
-SELECT col_type_is('cat_link', 'm2bottom_cost', 'varchar(16)', 'Column m2bottom_cost should be varchar(16)');
-SELECT col_type_is('cat_link', 'm3protec_cost', 'varchar(16)', 'Column m3protec_cost should be varchar(16)');
+SELECT col_type_is('cat_link', 'cost', 'varchar(30)', 'Column cost should be varchar(30)');
+SELECT col_type_is('cat_link', 'm2bottom_cost', 'varchar(30)', 'Column m2bottom_cost should be varchar(30)');
+SELECT col_type_is('cat_link', 'm3protec_cost', 'varchar(30)', 'Column m3protec_cost should be varchar(30)');
 SELECT col_type_is('cat_link', 'active', 'bool', 'Column active should be bool');
 SELECT col_type_is('cat_link', 'label', 'varchar(255)', 'Column label should be varchar(255)');
 SELECT col_type_is('cat_link', 'code', 'text', 'Column code should be text');

@@ -38,7 +38,7 @@ SELECT col_type_is('plan_reh_result_node', 'state', 'int2', 'Column state should
 SELECT col_type_is('plan_reh_result_node', 'expl_id', 'int4', 'Column expl_id should be int4');
 SELECT col_type_is('plan_reh_result_node', 'parameter_id', 'varchar(30)', 'Column parameter_id should be varchar(30)');
 SELECT col_type_is('plan_reh_result_node', 'work_id', 'varchar(30)', 'Column work_id should be varchar(30)');
-SELECT col_type_is('plan_reh_result_node', 'pcompost_id', 'varchar(16)', 'Column pcompost_id should be varchar(16)');
+SELECT col_type_is('plan_reh_result_node', 'pcompost_id', 'varchar(30)', 'Column pcompost_id should be varchar(30)');
 SELECT col_type_is('plan_reh_result_node', 'cost', 'float8', 'Column cost should be float8');
 SELECT col_type_is('plan_reh_result_node', 'ymax', 'float8', 'Column ymax should be float8');
 SELECT col_type_is('plan_reh_result_node', 'measurement', 'float8', 'Column measurement should be float8');

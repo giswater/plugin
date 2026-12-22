@@ -28,7 +28,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('doc_x_visit', 'doc_id', 'int4', 'Column doc_id should be int4');
-SELECT col_type_is('doc_x_visit', 'visit_id', 'int4', 'Column visit_id should be int4');
+SELECT col_type_is('doc_x_visit', 'visit_id', 'int8', 'Column visit_id should be int8');
 
 -- Check foreign keys
 SELECT has_fk('doc_x_visit', 'Table doc_x_visit should have foreign keys');

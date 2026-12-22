@@ -38,8 +38,8 @@ SELECT col_type_is('cat_gully', 'ymax', 'numeric(12,4)', 'Column ymax should be 
 SELECT col_type_is('cat_gully', 'efficiency', 'numeric(12,4)', 'Column efficiency should be numeric(12,4)');
 SELECT col_type_is('cat_gully', 'descript', 'varchar(255)', 'Column descript should be varchar(255)');
 SELECT col_type_is('cat_gully', 'link', 'varchar(512)', 'Column link should be varchar(512)');
-SELECT col_type_is('cat_gully', 'brand_id', 'varchar(30)', 'Column brand_id should be varchar(30)');
-SELECT col_type_is('cat_gully', 'model_id', 'varchar(30)', 'Column model_id should be varchar(30)');
+SELECT col_type_is('cat_gully', 'brand_id', 'varchar(50)', 'Column brand_id should be varchar(50)');
+SELECT col_type_is('cat_gully', 'model_id', 'varchar(50)', 'Column model_id should be varchar(50)');
 SELECT col_type_is('cat_gully', 'svg', 'varchar(50)', 'Column svg should be varchar(50)');
 SELECT col_type_is('cat_gully', 'label', 'varchar(255)', 'Column label should be varchar(255)');
 SELECT col_type_is('cat_gully', 'active', 'bool', 'Column active should be bool');

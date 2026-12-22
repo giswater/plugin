@@ -40,8 +40,8 @@ SELECT col_type_is('cat_connec', 'geom4', 'numeric(12,4)', 'Column geom4 should 
 SELECT col_type_is('cat_connec', 'geom_r', 'varchar(20)', 'Column geom_r should be varchar(20)');
 SELECT col_type_is('cat_connec', 'descript', 'varchar(255)', 'Column descript should be varchar(255)');
 SELECT col_type_is('cat_connec', 'link', 'varchar(512)', 'Column link should be varchar(512)');
-SELECT col_type_is('cat_connec', 'brand_id', 'varchar(30)', 'Column brand_id should be varchar(30)');
-SELECT col_type_is('cat_connec', 'model_id', 'varchar(30)', 'Column model_id should be varchar(30)');
+SELECT col_type_is('cat_connec', 'brand_id', 'varchar(50)', 'Column brand_id should be varchar(50)');
+SELECT col_type_is('cat_connec', 'model_id', 'varchar(50)', 'Column model_id should be varchar(50)');
 SELECT col_type_is('cat_connec', 'svg', 'varchar(50)', 'Column svg should be varchar(50)');
 SELECT col_type_is('cat_connec', 'active', 'bool', 'Column active should be bool');
 SELECT col_type_is('cat_connec', 'label', 'varchar(255)', 'Column label should be varchar(255)');

@@ -30,7 +30,7 @@ SELECT columns_are(
 -- Check column types
 SELECT col_type_is('man_netgully', 'node_id', 'int4', 'Column node_id should be int4');
 SELECT col_type_is('man_netgully', 'sander_depth', 'numeric(12,4)', 'Column sander_depth should be numeric(12,4)');
-SELECT col_type_is('man_netgully', 'gullycat_id', 'varchar(18)', 'Column gullycat_id should be varchar(18)');
+SELECT col_type_is('man_netgully', 'gullycat_id', 'varchar(30)', 'Column gullycat_id should be varchar(30)');
 SELECT col_type_is('man_netgully', 'units', 'int2', 'Column units should be int2');
 SELECT col_type_is('man_netgully', 'groove', 'bool', 'Column groove should be bool');
 SELECT col_type_is('man_netgully', 'siphon', 'bool', 'Column siphon should be bool');

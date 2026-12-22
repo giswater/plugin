@@ -84,7 +84,7 @@ SELECT col_type_is('ve_node_netelement', 'dma_id', 'int4', 'Column dma_id should
 SELECT col_type_is('ve_node_netelement', 'omunit_id', 'int4', 'Column omunit_id should be int4');
 SELECT col_type_is('ve_node_netelement', 'minsector_id', 'int4', 'Column minsector_id should be int4');
 SELECT col_type_is('ve_node_netelement', 'pavcat_id', 'text', 'Column pavcat_id should be text');
-SELECT col_type_is('ve_node_netelement', 'soilcat_id', 'varchar(16)', 'Column soilcat_id should be varchar(16)');
+SELECT col_type_is('ve_node_netelement', 'soilcat_id', 'varchar(30)', 'Column soilcat_id should be varchar(30)');
 SELECT col_type_is('ve_node_netelement', 'function_type', 'varchar(50)', 'Column function_type should be varchar(50)');
 SELECT col_type_is('ve_node_netelement', 'category_type', 'varchar(50)', 'Column category_type should be varchar(50)');
 SELECT col_type_is('ve_node_netelement', 'location_type', 'varchar(50)', 'Column location_type should be varchar(50)');

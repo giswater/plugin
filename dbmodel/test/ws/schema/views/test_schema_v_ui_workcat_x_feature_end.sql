@@ -34,7 +34,7 @@ SELECT col_type_is('v_ui_workcat_x_feature_end', 'featurecat_id', 'varchar(30)',
 SELECT col_type_is('v_ui_workcat_x_feature_end', 'feature_id', 'int4', 'Column feature_id should be int4');
 SELECT col_type_is('v_ui_workcat_x_feature_end', 'code', 'text', 'Column code should be text');
 SELECT col_type_is('v_ui_workcat_x_feature_end', 'expl_name', 'varchar(100)', 'Column expl_name should be varchar(100)');
-SELECT col_type_is('v_ui_workcat_x_feature_end', 'workcat_id_end', 'varchar', 'Column workcat_id_end should be varchar');
+SELECT col_type_is('v_ui_workcat_x_feature_end', 'workcat_id_end', 'varchar(255)', 'Column workcat_id_end should be varchar(255)');
 SELECT col_type_is('v_ui_workcat_x_feature_end', 'expl_id', 'int4', 'Column expl_id should be int4');
 
 SELECT * FROM finish();

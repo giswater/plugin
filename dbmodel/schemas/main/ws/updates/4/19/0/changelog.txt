@@ -1,2 +1,3 @@
 - Add `v_ui_feature_edit_request`, joining `feature_edit_request` to `ve_node`, `ve_arc`, `ve_connec` and `ve_link`, including `review_changes` (#982).
-- Widen ws EPA `result_id` to `varchar(50)` on `rpt_arc_stats`, `rpt_node_stats`, `rpt_energy_usage`, `rpt_hydraulic_status` and their `archived_rpt_*` copies, including `archived_rpt_inp_pattern_value` (`varchar(16)`). Same view guard as the shared patch: recreate from the current definition, no CASCADE, and stop with nothing changed if a dependent cannot be rebuilt (#1023).
+- Widen ws EPA `result_id` to `varchar(50)` on `rpt_arc_stats`, `rpt_node_stats`, `rpt_energy_usage`, `rpt_hydraulic_status` and their `archived_rpt_*` copies, including `archived_rpt_inp_pattern_value` (`varchar(16)`), through `gw_fct_admin_widen_columns` with `onBlocked` `raise` (#1023).
+- Widen `cat_connec.connec_type` from `varchar(18)` to `varchar(30)` like `cat_feature_connec.id`, with `onBlocked` `skip` (#1023).
