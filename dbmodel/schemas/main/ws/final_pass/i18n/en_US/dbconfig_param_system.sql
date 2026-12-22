@@ -20,7 +20,6 @@ UPDATE config_param_system AS t SET label = v.label, descript = v.descript FROM 
     ('admin_exploitation_x_user', 'Enable exploitation x user constrains:', 'Parameters to identify if system has enabled restriction for users in function of exploitation'),
     ('admin_formheader_field', 'Form header filed to use:', 'Field to use as header from every feature_type when getinfofromid. When element and hydrometer, childType is used as text to concat with column. When insert new feature, newText is used to translate the concat text'),
     ('admin_hydrometer_state', 'Admin hydrometer state:', 'Variable to map state values from crm to giswater state values in order to identify what state are deprecated to check on function state_control for connecs'),
-    ('admin_i18n_update_mode', 'Update label & tooltips mode:', 'Manage updates of i18n labels and tooltips. (0: update always owerwriting current values, 1: update only when value is null, 2:never update}'),
     ('admin_isproduction', 'Production Schema:', 'If true, deleting the schema using Giswater button will not be possible'),
     ('admin_manage_cat_feature', 'Manage cat_feature:', 'Manage updates of cat_feature and related views'),
     ('admin_message_debug', 'Admin message debug:', 'It allows debug on message with more detailed log'),
