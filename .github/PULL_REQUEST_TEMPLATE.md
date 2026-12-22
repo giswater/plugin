@@ -34,6 +34,11 @@ What this PR touches:
 - [ ] docs
 - [ ] contracts (JSON schemas / client-facing surfaces)
 
+## Release lines
+
+- [ ] Labelled `backport release/X.Y` for each line that needs it, or `no-backport`
+- [ ] SQL is in the pending patch folder of each of those lines
+
 ## Test plan
 
 - [ ] Manual check in QGIS (describe steps if non-obvious)
