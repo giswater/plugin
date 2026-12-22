@@ -45,7 +45,7 @@ SELECT col_type_is('ve_inp_conduit', 'custom_elev2', 'numeric(12,3)', 'Column cu
 SELECT col_type_is('ve_inp_conduit', 'sys_elev2', 'numeric(12,3)', 'Column sys_elev2 should be numeric(12,3)');
 SELECT col_type_is('ve_inp_conduit', 'arccat_id', 'varchar(30)', 'Column arccat_id should be varchar(30)');
 SELECT col_type_is('ve_inp_conduit', 'matcat_id', 'varchar', 'Column matcat_id should be varchar');
-SELECT col_type_is('ve_inp_conduit', 'cat_shape', 'varchar(16)', 'Column cat_shape should be varchar(16)');
+SELECT col_type_is('ve_inp_conduit', 'cat_shape', 'varchar(30)', 'Column cat_shape should be varchar(30)');
 SELECT col_type_is('ve_inp_conduit', 'cat_geom1', 'numeric(12,4)', 'Column cat_geom1 should be numeric(12,4)');
 SELECT col_type_is('ve_inp_conduit', 'gis_length', 'numeric(12,2)', 'Column gis_length should be numeric(12,2)');
 SELECT col_type_is('ve_inp_conduit', 'sector_id', 'int4', 'Column sector_id should be int4');

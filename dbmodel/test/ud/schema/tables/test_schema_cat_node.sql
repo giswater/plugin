@@ -39,12 +39,12 @@ SELECT col_type_is('cat_node', 'geom2', 'numeric(12,2)', 'Column geom2 should be
 SELECT col_type_is('cat_node', 'geom3', 'numeric(12,2)', 'Column geom3 should be numeric(12,2)');
 SELECT col_type_is('cat_node', 'descript', 'varchar(255)', 'Column descript should be varchar(255)');
 SELECT col_type_is('cat_node', 'link', 'varchar(512)', 'Column link should be varchar(512)');
-SELECT col_type_is('cat_node', 'brand_id', 'varchar(30)', 'Column brand_id should be varchar(30)');
-SELECT col_type_is('cat_node', 'model_id', 'varchar(30)', 'Column model_id should be varchar(30)');
+SELECT col_type_is('cat_node', 'brand_id', 'varchar(50)', 'Column brand_id should be varchar(50)');
+SELECT col_type_is('cat_node', 'model_id', 'varchar(50)', 'Column model_id should be varchar(50)');
 SELECT col_type_is('cat_node', 'svg', 'varchar(50)', 'Column svg should be varchar(50)');
 SELECT col_type_is('cat_node', 'estimated_y', 'numeric(12,2)', 'Column estimated_y should be numeric(12,2)');
 SELECT col_type_is('cat_node', 'cost_unit', 'varchar(3)', 'Column cost_unit should be varchar(3)');
-SELECT col_type_is('cat_node', 'cost', 'varchar(16)', 'Column cost should be varchar(16)');
+SELECT col_type_is('cat_node', 'cost', 'varchar(30)', 'Column cost should be varchar(30)');
 SELECT col_type_is('cat_node', 'active', 'bool', 'Column active should be bool');
 SELECT col_type_is('cat_node', 'label', 'varchar(255)', 'Column label should be varchar(255)');
 SELECT col_type_is('cat_node', 'acoeff', 'float8', 'Column acoeff should be float8');

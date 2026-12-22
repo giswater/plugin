@@ -302,3 +302,22 @@ WHERE
         )
     )
   );
+
+
+-- ws EPA result_id to varchar(50), as in the common patch. onBlocked raise.
+SELECT gw_fct_admin_widen_columns($${"data":{"onBlocked":"raise", "columns":[
+	{"table":"rpt_energy_usage", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"rpt_hydraulic_status", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"rpt_arc_stats", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"rpt_node_stats", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_energy_usage", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_hydraulic_status", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_arc_stats", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_node_stats", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_inp_pattern_value", "column":"result_id", "dataType":"varchar(50)"}
+]}}$$);
+
+-- ws catalog keys stored narrower than the catalog they reference. onBlocked skip.
+SELECT gw_fct_admin_widen_columns($${"data":{"onBlocked":"skip", "columns":[
+	{"table":"cat_connec", "column":"connec_type", "dataType":"varchar(30)"}
+]}}$$);

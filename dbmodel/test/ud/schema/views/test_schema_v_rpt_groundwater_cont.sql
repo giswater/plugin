@@ -29,7 +29,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('v_rpt_groundwater_cont', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('v_rpt_groundwater_cont', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('v_rpt_groundwater_cont', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('v_rpt_groundwater_cont', 'init_stor', 'numeric(12,4)', 'Column init_stor should be numeric(12,4)');
 SELECT col_type_is('v_rpt_groundwater_cont', 'infilt', 'numeric(12,4)', 'Column infilt should be numeric(12,4)');
 SELECT col_type_is('v_rpt_groundwater_cont', 'upzone_et', 'numeric(12,4)', 'Column upzone_et should be numeric(12,4)');

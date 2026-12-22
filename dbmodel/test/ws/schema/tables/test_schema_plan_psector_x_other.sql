@@ -29,7 +29,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('plan_psector_x_other', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('plan_psector_x_other', 'price_id', 'varchar(16)', 'Column price_id should be varchar(16)');
+SELECT col_type_is('plan_psector_x_other', 'price_id', 'varchar(30)', 'Column price_id should be varchar(30)');
 SELECT col_type_is('plan_psector_x_other', 'measurement', 'numeric(12,2)', 'Column measurement should be numeric(12,2)');
 SELECT col_type_is('plan_psector_x_other', 'psector_id', 'int4', 'Column psector_id should be int4');
 SELECT col_type_is('plan_psector_x_other', 'observ', 'varchar(254)', 'Column observ should be varchar(254)');

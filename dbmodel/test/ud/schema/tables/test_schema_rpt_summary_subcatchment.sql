@@ -29,7 +29,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('rpt_summary_subcatchment', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('rpt_summary_subcatchment', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('rpt_summary_subcatchment', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('rpt_summary_subcatchment', 'subc_id', 'varchar(16)', 'Column subc_id should be varchar(16)');
 SELECT col_type_is('rpt_summary_subcatchment', 'area', 'float8', 'Column area should be float8');
 SELECT col_type_is('rpt_summary_subcatchment', 'width', 'float8', 'Column width should be float8');

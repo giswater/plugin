@@ -35,8 +35,8 @@ SELECT col_type_is('v_rpt_comp_nodedepth_sum', 'sector_id', 'int4', 'Column sect
 SELECT col_type_is('v_rpt_comp_nodedepth_sum', 'node_type', 'text', 'Column node_type should be text');
 SELECT col_type_is('v_rpt_comp_nodedepth_sum', 'nodecat_id', 'varchar(30)', 'Column nodecat_id should be varchar(30)');
 SELECT col_type_is('v_rpt_comp_nodedepth_sum', 'swnod_type', 'varchar(18)', 'Column swnod_type should be varchar(18)');
-SELECT col_type_is('v_rpt_comp_nodedepth_sum', 'result_id_main', 'varchar(30)', 'Column result_id_main should be varchar(30)');
-SELECT col_type_is('v_rpt_comp_nodedepth_sum', 'result_id_compare', 'varchar(30)', 'Column result_id_compare should be varchar(30)');
+SELECT col_type_is('v_rpt_comp_nodedepth_sum', 'result_id_main', 'varchar(50)', 'Column result_id_main should be varchar(50)');
+SELECT col_type_is('v_rpt_comp_nodedepth_sum', 'result_id_compare', 'varchar(50)', 'Column result_id_compare should be varchar(50)');
 SELECT col_type_is('v_rpt_comp_nodedepth_sum', 'aver_depth_main', 'numeric(12,4)', 'Column aver_depth_main should be numeric(12,4)');
 SELECT col_type_is('v_rpt_comp_nodedepth_sum', 'aver_depth_compare', 'numeric(12,4)', 'Column aver_depth_compare should be numeric(12,4)');
 SELECT col_type_is('v_rpt_comp_nodedepth_sum', 'aver_depth_diff', 'numeric', 'Column aver_depth_diff should be numeric');

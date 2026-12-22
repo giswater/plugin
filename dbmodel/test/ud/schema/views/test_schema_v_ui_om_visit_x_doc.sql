@@ -28,7 +28,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('v_ui_om_visit_x_doc', 'doc_id', 'int4', 'Column doc_id should be int4');
-SELECT col_type_is('v_ui_om_visit_x_doc', 'visit_id', 'int4', 'Column visit_id should be int4');
+SELECT col_type_is('v_ui_om_visit_x_doc', 'visit_id', 'int8', 'Column visit_id should be int8');
 
 SELECT * FROM finish();
 

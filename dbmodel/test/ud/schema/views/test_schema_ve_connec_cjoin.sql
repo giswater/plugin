@@ -80,7 +80,7 @@ SELECT col_type_is('ve_connec_cjoin', 'omzone_type', 'varchar(30)', 'Column omzo
 SELECT col_type_is('ve_connec_cjoin', 'dma_id', 'int4', 'Column dma_id should be int4');
 SELECT col_type_is('ve_connec_cjoin', 'omunit_id', 'int4', 'Column omunit_id should be int4');
 SELECT col_type_is('ve_connec_cjoin', 'minsector_id', 'int4', 'Column minsector_id should be int4');
-SELECT col_type_is('ve_connec_cjoin', 'soilcat_id', 'varchar(16)', 'Column soilcat_id should be varchar(16)');
+SELECT col_type_is('ve_connec_cjoin', 'soilcat_id', 'varchar(30)', 'Column soilcat_id should be varchar(30)');
 SELECT col_type_is('ve_connec_cjoin', 'function_type', 'varchar(50)', 'Column function_type should be varchar(50)');
 SELECT col_type_is('ve_connec_cjoin', 'category_type', 'varchar(50)', 'Column category_type should be varchar(50)');
 SELECT col_type_is('ve_connec_cjoin', 'location_type', 'varchar(50)', 'Column location_type should be varchar(50)');

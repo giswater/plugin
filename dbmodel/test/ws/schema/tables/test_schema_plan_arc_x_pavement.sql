@@ -29,7 +29,7 @@ SELECT columns_are(
 -- Check column types
 SELECT col_type_is('plan_arc_x_pavement', 'id', 'int4', 'Column id should be int4');
 SELECT col_type_is('plan_arc_x_pavement', 'arc_id', 'int4', 'Column arc_id should be int4');
-SELECT col_type_is('plan_arc_x_pavement', 'pavcat_id', 'varchar(16)', 'Column pavcat_id should be varchar(16)');
+SELECT col_type_is('plan_arc_x_pavement', 'pavcat_id', 'varchar(30)', 'Column pavcat_id should be varchar(30)');
 SELECT col_type_is('plan_arc_x_pavement', 'percent', 'numeric(3,2)', 'Column percent should be numeric(3,2)');
 
 -- Check foreign keys

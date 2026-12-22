@@ -86,7 +86,7 @@ SELECT col_type_is('ve_node_netgully', 'dma_id', 'int4', 'Column dma_id should b
 SELECT col_type_is('ve_node_netgully', 'omunit_id', 'int4', 'Column omunit_id should be int4');
 SELECT col_type_is('ve_node_netgully', 'minsector_id', 'int4', 'Column minsector_id should be int4');
 SELECT col_type_is('ve_node_netgully', 'pavcat_id', 'text', 'Column pavcat_id should be text');
-SELECT col_type_is('ve_node_netgully', 'soilcat_id', 'varchar(16)', 'Column soilcat_id should be varchar(16)');
+SELECT col_type_is('ve_node_netgully', 'soilcat_id', 'varchar(30)', 'Column soilcat_id should be varchar(30)');
 SELECT col_type_is('ve_node_netgully', 'function_type', 'varchar(50)', 'Column function_type should be varchar(50)');
 SELECT col_type_is('ve_node_netgully', 'category_type', 'varchar(50)', 'Column category_type should be varchar(50)');
 SELECT col_type_is('ve_node_netgully', 'location_type', 'varchar(50)', 'Column location_type should be varchar(50)');
@@ -168,7 +168,7 @@ SELECT col_type_is('ve_node_netgully', 'has_treatment', 'bool', 'Column has_trea
 SELECT col_type_is('ve_node_netgully', 'sector_visibility', 'int4[]', 'Column sector_visibility should be int4[]');
 SELECT col_type_is('ve_node_netgully', 'muni_visibility', 'int4[]', 'Column muni_visibility should be int4[]');
 SELECT col_type_is('ve_node_netgully', 'sander_depth', 'numeric(12,4)', 'Column sander_depth should be numeric(12,4)');
-SELECT col_type_is('ve_node_netgully', 'gullycat_id', 'varchar(18)', 'Column gullycat_id should be varchar(18)');
+SELECT col_type_is('ve_node_netgully', 'gullycat_id', 'varchar(30)', 'Column gullycat_id should be varchar(30)');
 SELECT col_type_is('ve_node_netgully', 'units', 'int2', 'Column units should be int2');
 SELECT col_type_is('ve_node_netgully', 'groove', 'bool', 'Column groove should be bool');
 SELECT col_type_is('ve_node_netgully', 'siphon', 'bool', 'Column siphon should be bool');

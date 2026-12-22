@@ -28,7 +28,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('v_rpt_rainfall_dep', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('v_rpt_rainfall_dep', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('v_rpt_rainfall_dep', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('v_rpt_rainfall_dep', 'sewer_rain', 'numeric(12,4)', 'Column sewer_rain should be numeric(12,4)');
 SELECT col_type_is('v_rpt_rainfall_dep', 'rdiip_prod', 'numeric(12,4)', 'Column rdiip_prod should be numeric(12,4)');
 SELECT col_type_is('v_rpt_rainfall_dep', 'rdiir_rat', 'numeric(12,4)', 'Column rdiir_rat should be numeric(12,4)');

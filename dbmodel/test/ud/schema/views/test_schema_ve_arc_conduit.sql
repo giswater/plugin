@@ -82,7 +82,7 @@ SELECT col_type_is('ve_arc_conduit', 'sys_type', 'varchar(30)', 'Column sys_type
 SELECT col_type_is('ve_arc_conduit', 'arc_type', 'text', 'Column arc_type should be text');
 SELECT col_type_is('ve_arc_conduit', 'arccat_id', 'varchar(30)', 'Column arccat_id should be varchar(30)');
 SELECT col_type_is('ve_arc_conduit', 'matcat_id', 'varchar', 'Column matcat_id should be varchar');
-SELECT col_type_is('ve_arc_conduit', 'cat_shape', 'varchar(16)', 'Column cat_shape should be varchar(16)');
+SELECT col_type_is('ve_arc_conduit', 'cat_shape', 'varchar(30)', 'Column cat_shape should be varchar(30)');
 SELECT col_type_is('ve_arc_conduit', 'cat_geom1', 'numeric(12,4)', 'Column cat_geom1 should be numeric(12,4)');
 SELECT col_type_is('ve_arc_conduit', 'cat_geom2', 'numeric(12,4)', 'Column cat_geom2 should be numeric(12,4)');
 SELECT col_type_is('ve_arc_conduit', 'cat_width', 'numeric(12,2)', 'Column cat_width should be numeric(12,2)');
@@ -110,7 +110,7 @@ SELECT col_type_is('ve_arc_conduit', 'omzone_type', 'varchar(30)', 'Column omzon
 SELECT col_type_is('ve_arc_conduit', 'omunit_id', 'int4', 'Column omunit_id should be int4');
 SELECT col_type_is('ve_arc_conduit', 'minsector_id', 'int4', 'Column minsector_id should be int4');
 SELECT col_type_is('ve_arc_conduit', 'pavcat_id', 'varchar(30)', 'Column pavcat_id should be varchar(30)');
-SELECT col_type_is('ve_arc_conduit', 'soilcat_id', 'varchar(16)', 'Column soilcat_id should be varchar(16)');
+SELECT col_type_is('ve_arc_conduit', 'soilcat_id', 'varchar(30)', 'Column soilcat_id should be varchar(30)');
 SELECT col_type_is('ve_arc_conduit', 'function_type', 'varchar(50)', 'Column function_type should be varchar(50)');
 SELECT col_type_is('ve_arc_conduit', 'category_type', 'varchar(50)', 'Column category_type should be varchar(50)');
 SELECT col_type_is('ve_arc_conduit', 'location_type', 'varchar(50)', 'Column location_type should be varchar(50)');

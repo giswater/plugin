@@ -54,7 +54,7 @@ SELECT col_type_is('arc', 'elev2', 'numeric(12,3)', 'Column elev2 should be nume
 SELECT col_type_is('arc', 'custom_elev2', 'numeric(12,3)', 'Column custom_elev2 should be numeric(12,3)');
 SELECT col_type_is('arc', 'y2', 'numeric(12,3)', 'Column y2 should be numeric(12,3)');
 SELECT col_type_is('arc', 'feature_type', 'varchar(16)', 'Column feature_type should be varchar(16)');
-SELECT col_type_is('arc', 'arc_type', 'varchar(18)', 'Column arc_type should be varchar(18)');
+SELECT col_type_is('arc', 'arc_type', 'varchar(30)', 'Column arc_type should be varchar(30)');
 SELECT col_type_is('arc', 'matcat_id', 'varchar(30)', 'Column matcat_id should be varchar(30)');
 SELECT col_type_is('arc', 'arccat_id', 'varchar(30)', 'Column arccat_id should be varchar(30)');
 SELECT col_type_is('arc', 'epa_type', 'varchar(16)', 'Column epa_type should be varchar(16)');
@@ -72,7 +72,7 @@ SELECT col_type_is('arc', 'omzone_id', 'int4', 'Column omzone_id should be int4'
 SELECT col_type_is('arc', 'omunit_id', 'int4', 'Column omunit_id should be int4');
 SELECT col_type_is('arc', 'minsector_id', 'int4', 'Column minsector_id should be int4');
 SELECT col_type_is('arc', 'pavcat_id', 'varchar(30)', 'Column pavcat_id should be varchar(30)');
-SELECT col_type_is('arc', 'soilcat_id', 'varchar(16)', 'Column soilcat_id should be varchar(16)');
+SELECT col_type_is('arc', 'soilcat_id', 'varchar(30)', 'Column soilcat_id should be varchar(30)');
 SELECT col_type_is('arc', 'function_type', 'varchar(50)', 'Column function_type should be varchar(50)');
 SELECT col_type_is('arc', 'category_type', 'varchar(50)', 'Column category_type should be varchar(50)');
 SELECT col_type_is('arc', 'location_type', 'varchar(50)', 'Column location_type should be varchar(50)');

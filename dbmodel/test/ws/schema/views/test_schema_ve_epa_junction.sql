@@ -41,7 +41,7 @@ SELECT col_type_is('ve_epa_junction', 'init_quality', 'float8', 'Column init_qua
 SELECT col_type_is('ve_epa_junction', 'source_type', 'varchar(18)', 'Column source_type should be varchar(18)');
 SELECT col_type_is('ve_epa_junction', 'source_quality', 'float8', 'Column source_quality should be float8');
 SELECT col_type_is('ve_epa_junction', 'source_pattern_id', 'varchar(16)', 'Column source_pattern_id should be varchar(16)');
-SELECT col_type_is('ve_epa_junction', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('ve_epa_junction', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('ve_epa_junction', 'demandmax', 'numeric', 'Column demandmax should be numeric');
 SELECT col_type_is('ve_epa_junction', 'demandmin', 'numeric', 'Column demandmin should be numeric');
 SELECT col_type_is('ve_epa_junction', 'demandavg', 'numeric(12,2)', 'Column demandavg should be numeric(12,2)');
