@@ -737,7 +737,13 @@ RELEASE_METADATA_FILES = frozenset({"CHANGELOG.md", "metadata.txt"})
 
 
 def is_release_metadata_only_commit(root: Path, sha: str) -> bool:
-    """True when a commit only touches release bookkeeping files."""
+    """True when a commit adds nothing that PostgreSQL Tests has to check.
+
+    diff-tree lists no files for a merge, so compare a merge with its first parent.
+    A merged PR is a push of its own: skip it only when it touches no CI path.
+    """
+    if git_output_optional(root, "rev-parse", "--verify", "--quiet", f"{sha}^2"):
+        return dbmodel_unchanged_since_tag(root, f"{sha}^1", sha)
     names = git_output_optional(
         root,
         "diff-tree",

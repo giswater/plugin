@@ -87,14 +87,14 @@ SQL patches need one more step, because an upgrade only runs the folders newer t
 
 - Never add or edit files in `updates/M/m/p` once `vM.m.p` is published. Schemas on that version skip them.
 - Put the same idempotent SQL in the pending folder of each line that gets the fix. With 4.17.9 and 4.18.1 pending, a fix for both goes in `4/17/9` and `4/18/1`. A 4.18.0 schema never runs `4/17/9`.
-- SQL that is only for `main` goes in the pending minor folder (`4/19/0`).
+- SQL that is only for `main` goes in the pending minor folder (`4/20/0`).
 - On `main`, the pending folders of the other lines must match their release branch.
 
 Before a release, check that nothing is missing:
 
 ```bash
 git fetch origin --tags
-python3 scripts/check_release_branches.py sync origin/release/4.17 origin/release/4.18 origin/main
+python3 scripts/check_release_branches.py sync origin/release/4.17 origin/release/4.18 origin/release/4.19 origin/main
 ```
 
 ## Contributors List

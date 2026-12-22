@@ -33,6 +33,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+      # The backport bot commits the markers when a cherry-pick conflicts.
+      - name: No conflict markers
+        run: |
+          if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- . ':!packages'; then
+            echo "::error::Resolve the conflict markers before merging."
+            exit 1
+          fi
       - name: Published patch folders are read-only
         run: python3 scripts/check_release_branches.py frozen "origin/${{ github.base_ref }}" HEAD
 
@@ -41,7 +48,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       # Supported lines, oldest first. Update on every minor release.
-      RELEASE_LINES: origin/release/4.17 origin/release/4.18 origin/main
+      RELEASE_LINES: origin/release/4.17 origin/release/4.18 origin/release/4.19 origin/main
     steps:
       - uses: actions/checkout@v6
         with:
