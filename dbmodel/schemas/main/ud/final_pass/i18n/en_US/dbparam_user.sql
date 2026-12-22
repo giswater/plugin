@@ -100,7 +100,6 @@ UPDATE sys_param_user AS t SET label = v.label, descript = v.descript FROM (
     ('edit_node_ymax_vdefault', 'Default ymax for nodes:', 'Default value of ymax for nodes'),
     ('edit_nodecat_vdefault', 'Default catalog for node (parent layer):', 'Default node catalog when parent layer (v_edit_node) is used'),
     ('edit_nodetype_vdefault', 'Default type for node (parent layer):', 'Default type for node when parent layer (v_edit_node) is used'),
-    ('edit_ownercat_vdefault', 'Owner catalog:', 'Default value of owner catalog'),
     ('edit_pavementcat_vdefault', 'Pavement catalog:', 'Default value of pavement catalog'),
     ('edit_plan_order_control', NULL, 'To manage if plan order control is executed or not. On some automatic processes is set to FALSE, on manual process is TRUE'),
     ('edit_sector_vdefault', 'Sector:', 'Default value of sector parameter'),
