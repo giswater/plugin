@@ -7,7 +7,6 @@ The program is free software: you can redistribute it and/or modify it under the
 SET search_path = SCHEMA_NAME, public, pg_catalog;
 UPDATE sys_param_user AS t SET label = v.label, descript = v.descript FROM (
 	VALUES
-	('basic_search_exploitation_vdefault', 'Search exploitation:', 'Selected exploitation will be the one in which the features will be searched'),
     ('basic_search_municipality_vdefault', 'Search municipality:', 'Selected municipality will be the one in which the streetaxis will be searched'),
     ('custom_order_by', 'Configuration to order result of getselectors by columname:', 'Configuration to order result of getselectors by columname'),
     ('disable_qgis_selector_zoom', 'Disable zoom to selector:', 'If true, changing exploitation, municipality or sector does not move the map to the selected extent'),
@@ -250,7 +249,6 @@ UPDATE sys_param_user AS t SET label = v.label, descript = v.descript FROM (
     ('utils_formlabel_show_columname', 'Label with column_id on api forms:', 'Use column_id in spite of label to see the widget on api forms'),
     ('utils_psector_strategy', 'Value for psector strategy:', 'Psector strategy'),
     ('utils_transaction_mode', 'Transaction mode', 'Gets the transaction mode on functions'),
-    ('basic_search_exploitation_vdefault', 'Search exploitation:', 'Selected exploitation will be the one in which the features will be searched'),
     ('basic_search_municipality_vdefault', 'Search municipality:', 'Selected municipality will be the one in which the streetaxis will be searched'),
     ('custom_order_by', 'Configuration to order result of getselectors by columname:', 'Configuration to order result of getselectors by columname'),
     ('disable_qgis_selector_zoom', 'Disable zoom to selector:', 'If true, changing exploitation, municipality or sector does not move the map to the selected extent'),
