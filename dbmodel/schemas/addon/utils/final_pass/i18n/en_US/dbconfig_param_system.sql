@@ -121,7 +121,6 @@ UPDATE config_param_system AS t SET label = v.label, descript = v.descript FROM 
     ('epa_units_factor', 'Epa units factor:', 'Conversion factors of CRM flows in function of EPA units choosed by user'),
     ('help_domain', 'Custom variable for documentation', 'Base domain for documentation web.'),
     ('mapzones_config', 'Mapzones system config:', 'Mapzones system config. version - Mapzones version;'),
-    ('om_mincut_disable_check_temporary_overlap', 'Om mincut disable check temporary overlap:', 'If true, mincut temporary overlaps are disabled. Giswater won''t show you a message when different mincuts overlaps eachselfs (WS)'),
     ('om_mincut_use_pgrouting', 'Mincut use pgrouting:', 'Different ways to use mincut. If true, mincut is done with pgrouting, an extension of Postgis'),
     ('om_mincut_valve2tank_traceability', 'Om mincut valve2tank traceability:', 'If true, Giswater save traceability from each valve to the tank which it has access (WS)'),
     ('om_mincut_valvestatus_unaccess', 'Mincut use valveunaccess button to change valve status:', 'Variable to enable/disable the possibility to use valve unaccess button to open valves with closed status (WS)'),
