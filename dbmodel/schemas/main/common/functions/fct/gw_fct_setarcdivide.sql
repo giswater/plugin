@@ -95,6 +95,8 @@ v_node_id integer;
 v_arc_closest integer;
 v_set_arc_obsolete boolean;
 v_set_old_code boolean;
+v_keep_asset_id boolean;
+v_keep_sys_code boolean;
 v_custom_code_autofill boolean;
 v_code_autofill boolean;
 v_obsoletetype integer;
@@ -126,6 +128,9 @@ BEGIN
 	-- Get parameters from input json
 	v_array_node_id = lower(((p_data ->>'feature')::json->>'id'));
 	v_skipinitendmessage = (((p_data ->>'data')::json->>'parameters')::json->>'skipInitEndMessage')::boolean;
+	-- Missing keys keep the previous behaviour: both new arcs inherit asset_id and sys_code.
+	v_keep_asset_id = COALESCE(((p_data ->>'data')::json->>'keep_asset_id')::boolean, true);
+	v_keep_sys_code = COALESCE(((p_data ->>'data')::json->>'keep_sys_code')::boolean, true);
 
 	v_node_id = (SELECT json_array_elements_text(v_array_node_id)::integer);
 	-- Get project type
@@ -285,6 +290,15 @@ BEGIN
 						rec_aux2.code := rec_aux2.arc_id;
 					ELSE
 						rec_aux2.code := NULL;
+					END IF;
+
+					IF v_keep_asset_id IS NOT TRUE THEN
+						rec_aux1.asset_id := NULL;
+						rec_aux2.asset_id := NULL;
+					END IF;
+					IF v_keep_sys_code IS NOT TRUE THEN
+						rec_aux1.sys_code := NULL;
+						rec_aux2.sys_code := NULL;
 					END IF;
 
 					-- getting table child information (man_table)

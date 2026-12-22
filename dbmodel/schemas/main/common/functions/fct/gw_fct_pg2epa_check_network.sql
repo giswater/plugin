@@ -265,9 +265,6 @@ BEGIN
 		INSERT INTO t_audit_check_data (fid, criticity, error_message) VALUES (v_fid, 0,
 		concat('Data analysis for pipe roughness. Minimun and maximum values are: ( ',v_min,' - ',v_max,' ).'));
 
-		v_networkstats = gw_fct_json_object_set_key((select json_build_object('sector', array_agg(sector_id)) FROM selector_sector where cur_user=current_user and sector_id > 0)
-		 ,'Total Length (Km)', v_sumlength);
-
 	ELSIF v_project_type  ='UD' THEN
 
 		SELECT sum(length)/1000 INTO v_sumlength FROM temp_t_arc;
@@ -308,9 +305,18 @@ BEGIN
 		INSERT INTO t_audit_check_data (fid, criticity, error_message) VALUES (v_fid, 0,
 		concat('Data analysis for node elevation. Minimun and maximum values are: ( ',v_min,' - ',v_max,' ).'));
 
-		v_networkstats = gw_fct_json_object_set_key((select json_build_object('sector', array_agg(sector_id))
-		FROM selector_sector where cur_user=current_user and sector_id > 0),
-		'Total Length (Km)', v_sumlength);
+	END IF;
+
+	-- snapshot of the selectors that defined this result
+	IF v_project_type IN ('WS', 'UD') THEN
+		v_networkstats = json_build_object(
+			'exploitation', (SELECT COALESCE(array_agg(expl_id ORDER BY expl_id), '{}'::integer[]) FROM selector_expl WHERE cur_user = current_user AND expl_id > 0),
+			'sector', (SELECT COALESCE(array_agg(sector_id ORDER BY sector_id), '{}'::integer[]) FROM selector_sector WHERE cur_user = current_user AND sector_id > 0),
+			'municipality', (SELECT COALESCE(array_agg(muni_id ORDER BY muni_id), '{}'::integer[]) FROM selector_municipality WHERE cur_user = current_user AND muni_id > 0),
+			'psector', (SELECT COALESCE(array_agg(psector_id ORDER BY psector_id), '{}'::integer[]) FROM selector_psector WHERE cur_user = current_user),
+			'dscenario', (SELECT COALESCE(array_agg(dscenario_id ORDER BY dscenario_id), '{}'::integer[]) FROM selector_inp_dscenario WHERE cur_user = current_user)
+		);
+		v_networkstats = gw_fct_json_object_set_key(v_networkstats, 'Total Length (Km)', v_sumlength);
 	END IF;
 
 	-- set rpt_cat_result table with network stats

@@ -144,11 +144,6 @@ class GwConnectLinkButton(GwMaptool):
         self.dlg_connect_link.rejected.connect(self._cleanup_and_close)
         self.dlg_connect_link.rejected.connect(lambda: close(**{'class': self, 'dialog': self.dlg_connect_link}))
 
-        if self.project_type != 'ud':
-            gb_nodes = self.dlg_connect_link.findChild(QWidget, "groupBox_4")
-            if gb_nodes:
-                gb_nodes.hide()
-
         self._apply_layout_constraints()
 
         # Open dialog (gully overrides i18n title "Connect to network")
@@ -167,7 +162,7 @@ class GwConnectLinkButton(GwMaptool):
         # Setup "Set to arc" button dropdown menu immediately (same as psector)
         self._setup_set_to_arc_button()
 
-        # Setup "Set to node" button (UD only)
+        # Setup "Set to node" button
         self._setup_set_to_node_button()
 
         # Ensure arc/node fields are read-only (database config may not work)

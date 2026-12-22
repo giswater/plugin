@@ -11,7 +11,7 @@ SET search_path = cmms, public;
 -- integration/common/integration.sql is not re-run on update, so replay its
 -- post-4.18.0 half here. DELETE + INSERT is a no-op when that file already ran.
 -- Dynamic SQL so the plan is not cached on the first parent.
-DO $cmms_4181$
+DO $cmms_4190$
 DECLARE
 	v_parent text;
 BEGIN
@@ -171,4 +171,4 @@ BEGIN
 
 	PERFORM set_config('search_path', 'cmms, public', true);
 END
-$cmms_4181$;
+$cmms_4190$;

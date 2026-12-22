@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>314</width>
-    <height>407</height>
+    <height>500</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -118,7 +118,7 @@
          </property>
         </widget>
        </item>
-       <item row="10" column="0" colspan="2">
+       <item row="13" column="0" colspan="2">
         <spacer name="verticalSpacer">
          <property name="orientation">
           <enum>Qt::Vertical</enum>
@@ -292,6 +292,45 @@
        </item>
        <item row="9" column="1">
         <widget class="QLineEdit" name="txt_new_asset"/>
+       </item>
+       <item row="10" column="0">
+        <widget class="QLabel" name="lbl_arc1syscode">
+         <property name="text">
+          <string>Arc 1 sys code:</string>
+         </property>
+         <property name="margin">
+          <number>3</number>
+         </property>
+        </widget>
+       </item>
+       <item row="10" column="1">
+        <widget class="QLineEdit" name="txt_arc1syscode"/>
+       </item>
+       <item row="11" column="0">
+        <widget class="QLabel" name="lbl_arc2syscode">
+         <property name="text">
+          <string>Arc 2 sys code:</string>
+         </property>
+         <property name="margin">
+          <number>3</number>
+         </property>
+        </widget>
+       </item>
+       <item row="11" column="1">
+        <widget class="QLineEdit" name="txt_arc2syscode"/>
+       </item>
+       <item row="12" column="0">
+        <widget class="QLabel" name="lbl_new_syscode">
+         <property name="text">
+          <string>New sys code:</string>
+         </property>
+         <property name="margin">
+          <number>3</number>
+         </property>
+        </widget>
+       </item>
+       <item row="12" column="1">
+        <widget class="QLineEdit" name="txt_new_syscode"/>
        </item>
       </layout>
      </widget>

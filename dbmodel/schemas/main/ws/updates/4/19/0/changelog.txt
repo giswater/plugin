@@ -1,3 +1,5 @@
 - Add `v_ui_feature_edit_request`, joining `feature_edit_request` to `ve_node`, `ve_arc`, `ve_connec` and `ve_link`, including `review_changes` (#982).
+- Connect to network on WS can target the closest node (`force_node`) or a picked node (`node_id`, `btn_set_to_node`), same as the arc controls.
+- Split the state filter in `vf_connec` and `vf_link` so the feature `state` column is not wrapped in `COALESCE` (#1008).
 - Widen ws EPA `result_id` to `varchar(50)` on `rpt_arc_stats`, `rpt_node_stats`, `rpt_energy_usage`, `rpt_hydraulic_status` and their `archived_rpt_*` copies, including `archived_rpt_inp_pattern_value` (`varchar(16)`), through `gw_fct_admin_widen_columns` with `onBlocked` `raise` (#1023).
 - Widen `cat_connec.connec_type` from `varchar(18)` to `varchar(30)` like `cat_feature_connec.id`, with `onBlocked` `skip` (#1023).

@@ -79,6 +79,8 @@ v_state_type integer;
 v_action_mode integer;
 v_plan_mode boolean;
 v_asset_id text;
+v_sys_code text;
+v_sys_code_set boolean;
 v_user_code text;
 v_custom_code_autofill boolean;
 v_code_autofill boolean;
@@ -120,6 +122,11 @@ BEGIN
 	v_arc_type = ((p_data ->>'data')::json->>'arc_type')::text;
 	v_plan_mode = ((p_data ->>'data')::json->>'plan_mode')::boolean;
 	v_asset_id = ((p_data ->>'data')::json->>'asset_id')::text;
+	v_sys_code_set := COALESCE(((p_data -> 'data')::jsonb ? 'sys_code'), false);
+	v_sys_code := nullif(btrim((p_data -> 'data' ->> 'sys_code')), '');
+	IF v_sys_code IN ('null', 'NULL', 'None') THEN
+		v_sys_code := NULL;
+	END IF;
 	v_user_code := nullif(btrim((p_data -> 'data' ->> 'code')), '');
 	IF v_user_code IN ('null', 'NULL', '-1', 'None') THEN
 		v_user_code := NULL;
@@ -264,6 +271,10 @@ BEGIN
 				v_new_record.node_2 := (SELECT node_id FROM ve_node WHERE ST_DWithin(ST_EndPoint(v_arc_geom), ve_node.the_geom, 0.01) LIMIT 1);
 				v_new_record.arc_id := (SELECT nextval('urn_id_seq'));
 				v_new_record.asset_id = v_asset_id;
+				-- Key absent: keep arc 1 sys_code (SELECT *). Key present: use the chosen value, including null.
+				IF v_sys_code_set IS TRUE THEN
+					v_new_record.sys_code = v_sys_code;
+				END IF;
 				v_new_record.uuid := gen_random_uuid();
 
 				-- code: explicit input, else custom_code_autofill, else code_autofill. Never keep a parent code.
