@@ -578,11 +578,21 @@ class GwPsector:
 
     def populate_cmb_templates(self):
 
+        # Load .qpt templates that are not already in the project. Use the ones shipped with the plugin
+        # when qgis_composers_folderpath is not configured or does not exist
+        folderpath = tools_gw.get_composers_folderpath()
+        if not folderpath or not os.path.isdir(folderpath):
+            folderpath = os.path.join(lib_vars.plugin_dir, 'resources', 'templates', 'qgiscomposer')
+        tools_gw.load_qpt_templates_into_project(folderpath)
+
         index = 0
         records = []
         layout_manager = QgsProject.instance().layoutManager()
         layouts = layout_manager.layouts()  # QgsPrintLayout
         for layout in layouts:
+            # Skip composers of other tools (mincut, profile...)
+            if not self._is_psector_atlas(layout.atlas()):
+                continue
             elem = [index, layout.name()]
             records.append(elem)
             index = index + 1
@@ -603,14 +613,13 @@ class GwPsector:
             self.dlg_psector_rapport.txt_composer_path.setEnabled(True)
             tools_qt.fill_combo_values(self.dlg_psector_rapport.cmb_templates, records)
 
-        if not hasattr(self, '_composer_template_signal_connected') or not self._composer_template_signal_connected:
-            self.dlg_psector_rapport.cmb_templates.currentIndexChanged.connect(self._on_composer_template_changed)
-            self.dlg_psector_rapport.chk_composer.stateChanged.connect(self._on_composer_checkbox_changed)
-            self._composer_template_signal_connected = True
+        # The dialog is created again every time it is opened, so its widgets always need to be connected
+        self.dlg_psector_rapport.cmb_templates.currentIndexChanged.connect(self._on_composer_template_changed)
+        self.dlg_psector_rapport.chk_composer.stateChanged.connect(self._on_composer_checkbox_changed)
 
         row = tools_gw.get_config_value('composer_plan_vdefault')
         if row:
-            tools_qt.set_combo_value(self.dlg_psector_rapport.cmb_templates, row[0])
+            tools_qt.set_combo_value(self.dlg_psector_rapport.cmb_templates, row[0], 1)
 
         self._update_composer_status(initial=True)
 
@@ -635,7 +644,10 @@ class GwPsector:
         layout = self._validate_composer_layout()
         if layout is None:
             if composer_checked:
+                # Block signals so that unchecking does not clear the warning that has just been set
+                self.dlg_psector_rapport.chk_composer.blockSignals(True)
                 self.dlg_psector_rapport.chk_composer.setChecked(False)
+                self.dlg_psector_rapport.chk_composer.blockSignals(False)
             return False
 
         self._set_composer_warning('')
@@ -659,6 +671,7 @@ class GwPsector:
             return None
 
         atlas = layout.atlas()
+        self._set_atlas_coverage_layer(atlas)
         coverage_layer = atlas.coverageLayer() if atlas else None
 
         if atlas is None or not atlas.enabled() or coverage_layer is None:
@@ -683,6 +696,36 @@ class GwPsector:
             return None
 
         return layout
+
+    def _is_psector_atlas(self, atlas):
+        """ Check if the atlas is enabled and based on psectors. Other composers (e.g. mincut) also use atlas """
+
+        if atlas is None or not atlas.enabled():
+            return False
+
+        table_name = tools_qgis.get_layer_source_table_name(atlas.coverageLayer())
+        if table_name in ('v_plan_psector', 'v_plan_current_psector'):
+            return True
+
+        return 'psector_id' in f"{atlas.filterExpression()} {atlas.sortExpression()}"
+
+    def _set_atlas_coverage_layer(self, atlas):
+        """ Link the atlas to layer 'v_plan_psector' when its coverage layer is missing or obsolete """
+
+        if not self._is_psector_atlas(atlas):
+            return
+
+        table_name = tools_qgis.get_layer_source_table_name(atlas.coverageLayer())
+        if table_name not in (None, 'v_plan_current_psector'):
+            return
+
+        layer = tools_qgis.get_layer_by_tablename('v_plan_psector')
+        if layer is None:
+            # Load layer if not present in project
+            self._load_layer_to_project('v_plan_psector', 'the_geom', 'psector_id')
+            layer = tools_qgis.get_layer_by_tablename('v_plan_psector')
+        if layer is not None:
+            atlas.setCoverageLayer(layer)
 
     def _set_composer_warning(self, message=''):
 
@@ -726,7 +769,7 @@ class GwPsector:
             if file_name is None or file_name == 'null':
                 msg = "File name is required"
                 tools_qgis.show_warning(msg, dialog=self.dlg_plan_psector)
-            if file_name.find('.pdf') is False:
+            if not file_name.lower().endswith('.pdf'):
                 file_name += '.pdf'
             path = folder_path + '/' + file_name
             if not self.generate_composer(path):
@@ -739,7 +782,7 @@ class GwPsector:
             if file_name is None or file_name == 'null':
                 msg = "Price list detail csv file name is required"
                 tools_qgis.show_warning(msg, dialog=self.dlg_plan_psector)
-            if file_name.find('.csv') is False:
+            if not file_name.lower().endswith('.csv'):
                 file_name += '.csv'
             path = folder_path + '/' + file_name
             self.generate_csv(path, viewname)
@@ -751,7 +794,7 @@ class GwPsector:
             if file_name is None or file_name == 'null':
                 msg = "Price list csv file name is required"
                 tools_qgis.show_warning(msg, dialog=self.dlg_plan_psector)
-            if file_name.find('.csv') is False:
+            if not file_name.lower().endswith('.csv'):
                 file_name += '.csv'
             path = folder_path + '/' + file_name
             self.generate_csv(path, viewname)

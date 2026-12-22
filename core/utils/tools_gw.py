@@ -5919,7 +5919,7 @@ def load_layout_from_qpt(template_name, folderpath=None):
     if not os.path.exists(template_path):
         return None
 
-    with open(template_path, 'rt') as template_file:
+    with open(template_path, 'rt', encoding='utf-8') as template_file:
         template_content = template_file.read()
 
     document = QDomDocument()

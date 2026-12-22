@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Psector report composer: `.qpt` templates load from `qgis_composers_folderpath`, or from the plugin folder when that path is empty or missing. Only psector composers are listed. `v_plan_psector` is added to the project when needed and linked to the atlas, and `psector_A4.qpt` no longer carries fixed layers or tables from another project. The `€` symbol prints correctly on Windows.
+
 ## [4.19.0] - 2026-12-22
 
 ### Added
