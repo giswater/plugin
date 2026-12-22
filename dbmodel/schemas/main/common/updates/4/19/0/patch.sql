@@ -606,8 +606,6 @@ SELECT gw_fct_admin_widen_columns($${"data":{"onBlocked":"skip", "columns":[
 	{"table":"plan_reh_result_arc", "column":"arc_type", "dataType":"varchar(30)"},
 	{"table":"doc_x_workcat", "column":"workcat_id", "dataType":"varchar(255)"},
 	{"table":"doc_x_visit", "column":"visit_id", "dataType":"int8"},
-	{"table":"ext_streetaxis", "column":"type", "dataType":"varchar(20)", "optional":true},
-	{"table":"ext_hydrometer", "column":"state_id", "dataType":"int4", "optional":true},
 	{"table":"cat_brand", "column":"id", "dataType":"varchar(50)"},
 	{"table":"cat_brand_model", "column":"id", "dataType":"varchar(50)"},
 	{"table":"cat_brand_model", "column":"catbrand_id", "dataType":"varchar(50)"},

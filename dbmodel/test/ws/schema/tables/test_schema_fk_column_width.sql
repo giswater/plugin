@@ -16,6 +16,7 @@ SELECT plan(1);
 
 -- A foreign key column narrower than the key it references rejects valid parent values.
 -- sys_feature_type holds fixed values (NODE, ARC, ...) and _-prefixed columns are deprecated.
+-- ext_streetaxis and ext_hydrometer are replaced by utils and cibs views on integration: widen them with the addon.
 SELECT is_empty(
     $$
     SELECT format('%s.%s %s -> %s.%s %s',
@@ -29,6 +30,7 @@ SELECT is_empty(
         AND c.connamespace = 'SCHEMA_NAME'::regnamespace
         AND c.confrelid <> 'sys_feature_type'::regclass
         AND a.attname NOT LIKE '\_%'
+        AND (c.conrelid::regclass::text, a.attname) NOT IN (('ext_streetaxis', 'type'), ('ext_hydrometer', 'state_id'))
         AND (
             (a.atttypid = 'varchar'::regtype AND a.atttypmod <> -1
                 AND af.atttypid IN ('varchar'::regtype, 'text'::regtype)

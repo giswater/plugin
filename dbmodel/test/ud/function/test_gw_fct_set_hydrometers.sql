@@ -70,7 +70,7 @@ SELECT is(
 -- Test 7: Verify hydrometer state was updated
 SELECT is(
     (SELECT state_id FROM ext_hydrometer WHERE code = 'TEST_H001'),
-    2,
+    2::smallint,
     'Verify hydrometer state_id was updated'
 );
 
