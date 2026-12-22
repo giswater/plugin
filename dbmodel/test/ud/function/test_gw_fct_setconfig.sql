@@ -40,8 +40,8 @@ SELECT is (
 
 SELECT is (
     (gw_fct_setconfig($${"client":{"device":4, "lang":"es_ES", "infoType":1, "epsg":25831}, "form":{"formName":"config"}, "feature":{},
-    "data":{"filterFields":{}, "pageInfo":{}, "fields":[{"widget_type": "combo", "widget": "basic_search_exploitation_vdefault",
-    "value": "2", "isChecked": "True", "chk": "chk_basic_search_exploitation_vdefault"}]}}$$)::JSON)->>'status',
+    "data":{"filterFields":{}, "pageInfo":{}, "fields":[{"widget_type": "combo", "widget": "edit_exploitation_vdefault",
+    "value": "2", "isChecked": "True", "chk": "chk_edit_exploitation_vdefault"}]}}$$)::JSON)->>'status',
     'Accepted',
     'Check if gw_fct_setconfig --> "formName":"config" returns status "Accepted"'
 );
