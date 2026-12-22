@@ -386,10 +386,6 @@ BEGIN
 
 			-- setting search where search_field is arc_id, node_id, connec_id, gully_id
 			UPDATE config_param_system SET value =
-			'{"sys_table_id":"ve_arc","sys_id_field":"arc_id","sys_search_field":"arc_id","alias":"Arcs","cat_field":"arccat_id","orderby":"1","search_type":"arc"}'
-			WHERE parameter = 'basic_search_network_arc';
-
-			UPDATE config_param_system SET value =
 			'{"sys_table_id":"ve_connec","sys_id_field":"connec_id","sys_search_field":"connec_id","alias":"Connecs","cat_field":"conneccat_id","orderby":"3","search_type":"connec"}'
 			WHERE parameter = 'basic_search_network_connec';
 
