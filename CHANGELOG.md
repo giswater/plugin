@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- Unused system parameter `basic_search_exploitation`.
+
 ## [4.19.0] - 2026-12-22
 
 ### Added
