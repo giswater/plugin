@@ -67,11 +67,3 @@ you can implement by yourself, work done for you into your current version of Gi
 	PL-SQL: Use admin button to Giswater to create the tree SQL script files: (ws.sql, utils.sql, ud.sql) 
 		ready to work on the folder: dbmodel/updates/XX/XXXXX/i18n/xx_XX
 		That files will be read on next new project schema, or neeed to be executed using PgConsole in case of one existing schema
-		Remember that when you update i18n database, gw_fct_admin_schema_i18n is executed under rule to overwrite (or not) managed 
-		by system variable 'admin_i18n_update_mode' 
-					
-			0: update always owerwriting current values
-			1: update only when value is null
-			2: newer update
-						
-		Check it variable before proceed
