@@ -68,7 +68,7 @@ _INSERT_ERROR_BODY = (
     "VALUES (%s, %s, %s, %s, %s, 'call', %s::jsonb)"
 )
 _PURGE = "SELECT audit.gw_fct_activity_purge()"
-# 4.18.1 adds audit.error.body. Older audit schemas keep the insert that omits it.
+# 4.19.0 adds audit.error.body. Older audit schemas keep the insert that omits it.
 _PROBE_BODY = """
 SELECT EXISTS (
     SELECT 1 FROM information_schema.columns

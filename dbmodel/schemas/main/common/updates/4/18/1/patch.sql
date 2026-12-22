@@ -8,13 +8,6 @@ or (at your option) any later version.
 
 SET search_path = SCHEMA_NAME, public, pg_catalog;
 
-UPDATE config_form_fields
-SET widgettype = 'combo'
-WHERE formname = 'generic'
-    AND formtype = 'form_featuretype_change'
-    AND columnname = 'featurecat_id'
-    AND tabname = 'tab_none';
-
 -- Catalog ids were typeaheads, so any typed cat_* id was saved.
 UPDATE config_form_fields
 SET widgettype = 'combo'

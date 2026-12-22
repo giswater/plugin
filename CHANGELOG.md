@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Activity trace when the audit addon is installed: entered flows and a fixed list of `gw_fct_*` calls go to `audit.activity` (48 h), every `gw_fct_*` failure to `audit.error` (7 days), and a trigger rolls both up per user and day into `audit.activity_user` (#987).
 - Activity rows carry a session id, the plugin version and the tool that was open. Allowlisted calls and `audit.error` keep the feature id and the ids those calls send (`action_mode`, `psectorId`, `psector_id`, `dscenario_id`, `mincutId`, `mapzoneId`, …) (#987).
 - Review manager (Utils managers) lists proposed feature changes from `feature_edit_request` and opens each one with the current value next to the proposed widget. Accept writes the edited values through the child view and stores them in `review_changes`; reject only stores the annotation. Pending reviews show Current | Proposed; accepted reviews show Proposed | Applied (#982).
 - Store exploitation, municipality, psector and dscenario selectors in EPA result network stats.
@@ -23,6 +24,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Double-click on a CMMS attachment opens the file instead of the attachment dialog (#1004).
 - A feature-info tab that shares an `orderby` is inserted beside that tab, and every later tab shifts by one, instead of being pushed to the end.
 - Replace feature `Keep asset id` now honours the checkbox. Unchecked, the new feature does not receive the old `asset_id`.
+- Deleting a psector no longer runs `ALTER TABLE arc DISABLE TRIGGER`. It sets `edit_disable_arc_fkarray` and the arc FK check is skipped while the flag is true (#1007).
+- `xyz_date` is saved on insert and update: node and connec in WS, connec and gully in UD (#1005).
+- Replace feature keeps mapzone `nodeParent` and the EPA values in sync for node types whose id is not the feature class, such as custom meters (#1013).
+- Clearing `ymax` on a UD node keeps it empty instead of filling it again from the invert.
+- Editing a WS node updates `custom_top_elev` only when it changes, so unrelated edits do not fire its triggers.
+- Arc fusion lists only active arc catalogs. When both arcs share an inactive catalog the combo stays empty instead of picking another one.
+- CIBS integration renames and re-links the remaining parent tables and foreign keys.
+- Arc divide keeps `exit_id` on links that exit on a node. It was overwritten with the id of the new arc.
+- Edits in the EPA tables of the info form are saved with the SQL column name instead of the translated header.
+- Creating or duplicating a netscenario copies `expl_id`, `muni_id` and `sector_id` to its dma and presszone rows.
+- A netscenario mapzone in conflict clears its old polygon, and the conflict layers load even when their style fails.
+- When a node becomes a valve and already has an `inp_valve` row, empty fields take the `epa_valve_vdefault_*` values.
 
 ## [4.18.0] - 2026-11-26
 
@@ -32,7 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CMMS satellite integrated with each ws/ud parent. The feature info form gets `tab_cmms` (visits and attachments, linked by `sys_code`). Unlinking or dropping CMMS removes the tab and the views and keeps the cmms data.
 - Add `synoptic_id` and `synoptic_geom` to `mapzone_graph` / `plan_netscenario_mapzone_graph` for mapzone synoptic layout (#965).
 - Synoptic layers `v_synoptic_line_<type>` and `v_synoptic_point_<type>` for scada, dma, sector, and the project-specific mapzones (ws: dqa, presszone, supplyzone; ud: dwfzone). SCADA geometry is the schematic `synoptic_geom` (SRID 0). Mapzone lines join the border node to the zone polygon; `flow_sign` keeps the direction (`1` node→zone, `-1` zone→node) (#977).
-- Activity trace when the audit addon is installed: entered flows and a fixed list of `gw_fct_*` calls go to `audit.activity` (48 h), every `gw_fct_*` failure to `audit.error` (7 days), and a trigger rolls both up per user and day into `audit.activity_user` (#987).
 - `gw_fct_getfeatures` applies `OFFSET (page - 1) * limit` from `pageInfo.page`. `lastPage` is `ceil(count / limit)`, the last 1-based page.
 - Change feature type rewrites `code` from the target `cat_feature`: `custom_code_autofill` clears it so the edit trigger regenerates it, `code_autofill` alone copies the feature id, and both false leaves the current code.
 - Arc fusion and arc divide give each new arc its own `code`. An explicit `data.code` wins on fusion; otherwise `custom_code_autofill` generates it and `code_autofill` copies the new `arc_id`. Both false leaves `code` null. On divide, `edit_arc_divide.setOldCode` still copies the parent `code` when `custom_code_autofill` is false.
