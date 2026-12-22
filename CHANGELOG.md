@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.19.0] - 2026-12-22
+
 ### Added
 
 - Activity trace when the audit addon is installed: entered flows and a fixed list of `gw_fct_*` calls go to `audit.activity` (48 h), every `gw_fct_*` failure to `audit.error` (7 days), and a trigger rolls both up per user and day into `audit.activity_user` (#987).
@@ -845,7 +847,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Form change detection and caching improvements.
 - Large-scale flake8 and typing standardization.
 
-[unreleased]: https://github.com/giswater/plugin/compare/v4.18.0...main
+[unreleased]: https://github.com/giswater/plugin/compare/v4.19.0...main
+[4.19.0]: https://github.com/giswater/plugin/compare/v4.18.0...v4.19.0
 [4.18.0]: https://github.com/giswater/plugin/compare/v4.17.8...v4.18.0
 [4.17.8]: https://github.com/giswater/plugin/compare/v4.17.7...v4.17.8
 [4.17.7]: https://github.com/giswater/plugin/compare/v4.17.6...v4.17.7
