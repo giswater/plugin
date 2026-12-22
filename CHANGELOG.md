@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.17.10] - 2026-12-22
+
 ### Fixed
 
 - Upgrades keep the `gw_trg_edit_controls` triggers, and schemas that lost them in an earlier upgrade get them back. Without them, features with a `lock_level` could be edited or deleted and mapzones 0 and -1 were not protected.
@@ -799,7 +801,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Form change detection and caching improvements.
 - Large-scale flake8 and typing standardization.
 
-[unreleased]: https://github.com/giswater/plugin/compare/v4.17.9...release/4.17
+[unreleased]: https://github.com/giswater/plugin/compare/v4.17.10...release/4.17
+[4.17.10]: https://github.com/giswater/plugin/compare/v4.17.9...v4.17.10
 [4.17.9]: https://github.com/giswater/plugin/compare/v4.17.8...v4.17.9
 [4.17.8]: https://github.com/giswater/plugin/compare/v4.17.7...v4.17.8
 [4.17.7]: https://github.com/giswater/plugin/compare/v4.17.6...v4.17.7
