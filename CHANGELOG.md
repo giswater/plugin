@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Double-click on a CMMS attachment opens the file instead of the attachment dialog (#1004).
 - A feature-info tab that shares an `orderby` is inserted beside that tab, and every later tab shifts by one, instead of being pushed to the end.
 - Replace feature `Keep asset id` now honours the checkbox. Unchecked, the new feature does not receive the old `asset_id`.
+- Upgrade from 4.17.x restores WS `om_state` / `conserv_state` foreign keys and form combos, and rebuilds AM schemas that 4.18.0 stamped without applying the 4.17.0 / 4.17.1 tables (`ud_arc_input`, `ws_arc_input`). (#1037)
 
 ## [4.18.0] - 2026-11-26
 
