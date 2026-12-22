@@ -7,11 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## Fixed
+### Fixed
 
 - Toolbox groups come from `sys_role`. `gw_fct_gettoolbox` no longer runs one query per role, and `sys_role_check` is dropped so a new role only needs a row in `sys_role`.
 - EPA selector loads result layers by `sys_table` context, so UD compare layers are not added when compare is empty.
 - Info on a generic element follows the GenElement layer (`ve_man_genelem`). `config_info_layer` only had `ve_element` (hidden since 4.17.7) and `ve_man_frelem`, so a click on GenElement returned "No feature found".
+- Deleting a psector no longer runs `ALTER TABLE arc DISABLE TRIGGER`. It sets `edit_disable_arc_fkarray` and the arc FK check is skipped while the flag is true (#1007).
+- `xyz_date` is saved on insert and update: node and connec in WS, connec and gully in UD (#1005).
+- Replace feature keeps mapzone `nodeParent` and the EPA values in sync for node types whose id is not the feature class, such as custom meters (#1013).
+- Clearing `ymax` on a UD node keeps it empty instead of filling it again from the invert.
+- Editing a WS node updates `custom_top_elev` only when it changes, so unrelated edits do not fire its triggers.
+- Arc fusion lists only active arc catalogs. When both arcs share an inactive catalog the combo stays empty instead of picking another one.
+- CIBS integration renames and re-links the remaining parent tables and foreign keys.
 
 ## [4.17.8] - 2026-11-24
 
