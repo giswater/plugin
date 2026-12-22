@@ -35,7 +35,6 @@ UPDATE config_param_system AS t SET label = v.label, descript = v.descript FROM 
     ('basic_info_canvasmargin', 'Canvas margin:', 'Canvas margin'),
     ('basic_info_sensibility_factor', 'Sensibility factor web:', 'Sensibility factor web'),
     ('basic_search_exploitation', 'Search exploitation:', 'Search configuration parameteres'),
-    ('basic_search_hydrometer', 'Search hydrometer:', 'Search configuration parameteres'),
     ('basic_search_hydrometer_show_connec', 'Show connec hydrometer:', 'If the variable is set to False, the workflow remains as it is right now (open basic form). If variable is set to True, you have to make an infofromid to the specific connec, directly in the "hydrometer" tab.'),
     ('basic_search_muni', 'Search municipality:', 'Search configuration parameteres'),
     ('basic_search_network_arc', 'Search arc:', 'Search configuration parameteres'),
