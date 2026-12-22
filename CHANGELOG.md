@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Psector report composer: `.qpt` templates load from `qgis_composers_folderpath`, or from the plugin folder when that path is empty or missing. Only psector composers are listed. `v_plan_psector` is added to the project when needed and linked to the atlas, and `psector_A4.qpt` no longer carries fixed layers or tables from another project. The `€` symbol prints correctly on Windows.
 - Psector dialog, Other prices tab: the search box filters the price list again, by id and by description.
+- Psector dialog, Other prices tab: "Set geometry" snaps to the project layers and shows a message in the dialog while it waits for the click on the map.
 
 ## [4.19.0] - 2026-12-22
 

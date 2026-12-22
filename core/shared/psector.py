@@ -21,7 +21,7 @@ from qgis.PyQt.QtSql import QSqlTableModel, QSqlRecord
 from qgis.PyQt.QtWidgets import QAbstractItemView, QAction, QCheckBox, QComboBox, QDateEdit, QLabel, \
     QLineEdit, QTableView, QWidget, QDoubleSpinBox, QTextEdit, QPushButton, QGridLayout, QMenu, QHeaderView
 from qgis.core import QgsLayoutExporter, QgsProject, QgsRectangle, QgsPointXY, QgsGeometry, QgsMapLayer, Qgis, \
-    QgsLayoutItemLabel
+    QgsLayoutItemLabel, QgsSnappingConfig, QgsTolerance
 from qgis.gui import QgsMapToolEmitPoint, QgsDateTimeEdit
 
 from .document import GwDocument, global_vars
@@ -33,6 +33,7 @@ from ...libs import lib_vars, tools_db, tools_qgis, tools_qt, tools_log, tools_o
 from ...global_vars import GwFeatureTypes
 from ..utils.selection_mode import GwSelectionMode
 from ..utils.selection_widget import GwSelectionWidget
+from ..utils.snap_manager import GwSnapManager
 
 
 class GwPsector:
@@ -52,6 +53,9 @@ class GwPsector:
         self.rubber_band_op = tools_gw.create_rubberband(self.canvas)
         self.emit_point = None
         self.vertex_marker = None
+        self.price_geom_snapper = None
+        self.price_geom_snapping_config = None
+        self.price_geom_message = None
         self.dict_to_update = {}
         self.my_json = {}
         self.feature_geoms = {}
@@ -1685,22 +1689,83 @@ class GwPsector:
             tools_qt.set_widget_enabled(self.dlg_plan_psector, 'btn_remove', True)
 
     def _manage_price_geom(self, dialog, tableright):
+        """ Activate the map tool, with snapping, to set the geometry of the selected price """
 
-        if hasattr(self, 'emit_point') and self.emit_point is not None:
-            tools_gw.disconnect_signal('psector', 'price_geom_ep_canvasClicked_set_price_geom')
-        self.emit_point = QgsMapToolEmitPoint(self.canvas)
-        self.canvas.setMapTool(self.emit_point)
+        self._stop_price_geom()
+        if self.price_geom_snapper is None:
+            self.price_geom_snapper = GwSnapManager(self.iface)
+            self.price_geom_snapper.remove_marker()
+
+        emit_point = QgsMapToolEmitPoint(self.canvas)
+        self.canvas.setMapTool(emit_point)
+        self.emit_point = emit_point
+        self._enable_price_geom_snapping()
 
         # Set signals
+        tools_gw.connect_signal(self.canvas.xyCoordinates, self._price_geom_mouse_move, 'psector',
+                                'price_geom_xyCoordinates_mouse_move')
         tools_gw.connect_signal(self.emit_point.canvasClicked, partial(self._set_price_geom, dialog, tableright), 'psector',
                                 'price_geom_ep_canvasClicked_set_price_geom')
+        tools_gw.connect_signal(self.emit_point.deactivated, self._stop_price_geom, 'psector',
+                                'price_geom_ep_deactivated_stop_price_geom')
+
+        # Keep the message until the tool is deactivated: show_info would apply the user's message duration
+        msg = "Click on the map to set the geometry of the selected price. Right click to cancel."
+        dialog.messageBar().pushMessage("", tools_qt.tr(msg), Qgis.MessageLevel.Info, 0)
+        self.price_geom_message = dialog.messageBar().currentItem()
+
+    def _enable_price_geom_snapping(self):
+        """ If the project has snapping disabled, enable it only in the canvas while the tool is active """
+
+        snapping_utils = self.canvas.snappingUtils()
+        config = snapping_utils.config()
+        if config.enabled():
+            return
+        self.price_geom_snapping_config = QgsSnappingConfig(config)
+        config.setEnabled(True)
+        config.setMode(QgsSnappingConfig.SnappingMode.AllLayers)
+        config.setTolerance(15.0)
+        config.setUnits(QgsTolerance.UnitType.Pixels)
+        config.setTypeFlag(Qgis.SnappingTypes(Qgis.SnappingType.Vertex | Qgis.SnappingType.Segment))
+        snapping_utils.setConfig(config)
+
+    def _price_geom_mouse_move(self, point):
+        """ Show the marker where the click would snap """
+
+        self.price_geom_snapper.remove_marker()
+        event_point = self.price_geom_snapper.get_event_point(point=point)
+        result = self.price_geom_snapper.snap_to_project_config_layers(event_point)
+        self.price_geom_snapper.add_marker(result)
+
+    def _stop_price_geom(self):
+        """ Disconnect the price geometry tool and restore marker, snapping and message bar """
+
+        for signal_name in ('price_geom_xyCoordinates_mouse_move', 'price_geom_ep_canvasClicked_set_price_geom',
+                            'price_geom_ep_deactivated_stop_price_geom'):
+            tools_gw.disconnect_signal('psector', signal_name)
+        if self.price_geom_snapper is not None:
+            self.price_geom_snapper.remove_marker()
+        if self.price_geom_snapping_config is not None:
+            self.canvas.snappingUtils().setConfig(self.price_geom_snapping_config)
+            self.price_geom_snapping_config = None
+        if self.price_geom_message is not None:
+            if not isdeleted(self.price_geom_message):
+                self.dlg_plan_psector.messageBar().popWidget(self.price_geom_message)
+            self.price_geom_message = None
 
     def _set_price_geom(self, dialog, tableright, point: QgsPointXY, button):
         """ Add clicked geom to the_geom column for selected prices """
 
         if button == Qt.MouseButton.RightButton or point is None:
+            self._stop_price_geom()
             global_vars.canvas.setMapTool(self.previous_map_tool)
             return
+
+        # Use the snapped point, if any
+        event_point = self.price_geom_snapper.get_event_point(point=point)
+        result = self.price_geom_snapper.snap_to_project_config_layers(event_point)
+        point = self.price_geom_snapper.get_snapped_point(result) or point
+
         # Add clicked geom to the_geom column for selected prices
         # Get selected price
         select_widgets = dialog.tab_other_prices.findChildren(QCheckBox)
@@ -1718,6 +1783,7 @@ class GwPsector:
         sql = f"UPDATE {tableright} SET the_geom = {the_geom} WHERE id = {selected_ids[0]};"
         status = tools_db.execute_sql(sql)
         if status:
+            self._stop_price_geom()
             global_vars.canvas.setMapTool(self.previous_map_tool)
             msg = "Geometry set correctly."
             tools_qgis.show_info(msg, dialog=dialog)
