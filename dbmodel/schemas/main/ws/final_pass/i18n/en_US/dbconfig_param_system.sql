@@ -13,7 +13,6 @@ UPDATE config_param_system AS t SET label = v.label, descript = v.descript FROM 
     ('admin_config_control_trigger', 'Config control trigger:', 'Enable or disable trigger related to config tables. If true, is enabled'),
     ('admin_crm_periodseconds_vdefault', 'Rtc period seconds:', 'Default value used if ext_cat_period doesn''t have date values or they are incorrect'),
     ('admin_crm_schema', 'CRM schema:', 'Variable to check if crm schema exists'),
-    ('admin_crm_script_folderpath', 'Folder to store scripts to execute daily:', 'Folder to store scripts to execute daily'),
     ('admin_currency', 'System currency:', 'Type of currency used is this schema to calculate budgets'),
     ('admin_daily_updates', 'Sys daily updates:', 'Variable to check if daily updates are used'),
     ('admin_daily_updates_mails', 'Daily update mails:', 'Daily update mails'),

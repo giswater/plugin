@@ -531,3 +531,5 @@ WHERE formname = 'generic'
     AND formtype = 'form_featuretype_change'
     AND columnname = 'featurecat_id'
     AND tabname = 'tab_none';
+
+DELETE FROM config_param_system WHERE parameter = 'admin_crm_script_folderpath';

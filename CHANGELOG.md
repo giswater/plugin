@@ -38,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A netscenario mapzone in conflict clears its old polygon, and the conflict layers load even when their style fails.
 - When a node becomes a valve and already has an `inp_valve` row, empty fields take the `epa_valve_vdefault_*` values.
 
+### Removed
+
+- Unused system parameter `admin_crm_script_folderpath`.
+
 ## [4.18.0] - 2026-11-26
 
 ### Added
