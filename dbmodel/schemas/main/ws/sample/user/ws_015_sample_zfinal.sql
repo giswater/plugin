@@ -299,8 +299,6 @@ UPDATE mapzone_graph SET mapzone_id = 116160 WHERE mapzone_type = 'DMA' AND mapz
 UPDATE mapzone_graph SET mapzone_id = 116161 WHERE mapzone_type = 'DMA' AND mapzone_id = 4;
 UPDATE mapzone_graph SET mapzone_id = 116162 WHERE mapzone_type = 'DMA' AND mapzone_id = 5;
 
-UPDATE config_param_user SET value = '116169' WHERE parameter = 'edit_presszone_vdefault' AND value = '3';
-
 ALTER TABLE sector ENABLE TRIGGER USER;
 ALTER TABLE dma ENABLE TRIGGER USER;
 ALTER TABLE dqa ENABLE TRIGGER USER;
