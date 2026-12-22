@@ -125,7 +125,6 @@ UPDATE config_param_system AS t SET label = v.label, descript = v.descript FROM 
     ('om_mincut_use_pgrouting', 'Mincut use pgrouting:', 'Different ways to use mincut. If true, mincut is done with pgrouting, an extension of Postgis'),
     ('om_mincut_valve2tank_traceability', 'Om mincut valve2tank traceability:', 'If true, Giswater save traceability from each valve to the tank which it has access (WS)'),
     ('om_mincut_valvestatus_unaccess', 'Mincut use valveunaccess button to change valve status:', 'Variable to enable/disable the possibility to use valve unaccess button to open valves with closed status (WS)'),
-    ('om_mincut_version', 'Mincut version:', 'Mincut version'),
     ('om_profile_guitarlegend', 'Profile guitar legend configuration:', 'It allows the configuration of legend labels when makeing a new profile'),
     ('om_profile_guitartext', 'Profile guitar text configuration:', 'It allows the configuration of the text to show when makeing a new profile. Be careful, advanced SQL level is required to modify the query'),
     ('om_profile_nonpriority_statetype', 'Profile non priority state type:', 'Features with defined state type won''t be prioritised to be chosen on a profile in case of overlaying conduiuts, instead it will have an additional path cost added to it''s length'),
