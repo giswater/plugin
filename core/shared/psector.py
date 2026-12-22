@@ -1464,6 +1464,8 @@ class GwPsector:
         self.fill_table(dialog, tbl_all_rows, tableleft)
         tools_gw.set_tablemodel_config(dialog, tbl_all_rows, tableleft)
         tbl_all_rows.horizontalHeader().setStretchLastSection(False)
+        dialog.txt_name.textChanged.connect(
+            partial(self.query_like_widget_text, dialog, dialog.txt_name, tbl_all_rows, tableleft, tableright, 'id'))
 
         if not self.price_loaded:
             self.price_loaded = True
@@ -1721,17 +1723,11 @@ class GwPsector:
             tools_qgis.show_info(msg, dialog=dialog)
 
     def query_like_widget_text(self, dialog, text_line, qtable, tableleft, tableright, field_id):
-        """ Populate the QTableView by filtering through the QLineEdit """
+        """ Filter the QTableView by id or description with the text of the QLineEdit """
 
-        schema_name = self.schema_name.replace('"', '')
-        psector_id = tools_qt.get_text(dialog, 'tab_general_psector_id')
-        query = tools_qt.get_text(dialog, text_line).lower()
-        if query == 'null':
-            query = ""
-        sql = (f"SELECT * FROM {schema_name}.{tableleft} WHERE LOWER ({field_id})"
-               f" LIKE '%{query}%' AND {field_id} NOT IN (SELECT price_id FROM {schema_name}.{tableright}"
-               f" WHERE psector_id = '{psector_id}')")
-        tools_db.fill_table_by_query(qtable, sql)
+        text = text_line.text().strip().replace("'", "''")
+        expr = f"{field_id} ILIKE '%{text}%' OR descript ILIKE '%{text}%'" if text else ""
+        qtable.model().setFilter(expr)
         tools_gw.set_tablemodel_config(dialog, qtable, tableleft)
 
     def fill_table(self, dialog, widget, table_name, hidde=False, set_edit_triggers=QTableView.EditTrigger.NoEditTriggers,
