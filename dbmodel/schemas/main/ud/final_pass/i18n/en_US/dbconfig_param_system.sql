@@ -39,7 +39,6 @@ UPDATE config_param_system AS t SET label = v.label, descript = v.descript FROM 
     ('basic_search_hydrometer_show_connec', 'Show connec hydrometer:', 'If the variable is set to False, the workflow remains as it is right now (open basic form). If variable is set to True, you have to make an infofromid to the specific connec, directly in the "hydrometer" tab.'),
     ('basic_search_muni', 'Search municipality:', 'Search configuration parameteres'),
     ('basic_search_network_arc', 'Search arc:', 'Search configuration parameteres'),
-    ('basic_search_network_connec', 'Search connec:', 'Search configuration parameteres'),
     ('basic_search_network_frelem', 'Search flow regulator element:', 'Search configuration parameteres'),
     ('basic_search_network_genelem', 'Search general element:', 'Search configuration parameteres'),
     ('basic_search_network_gully', 'Search gully:', 'Search configuration parameteres'),
