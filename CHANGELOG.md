@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.18.2] - 2026-12-22
+
 ### Fixed
 
 - Upgrade from 4.17.x restores WS `om_state` / `conserv_state` foreign keys and form combos, and rebuilds AM schemas that 4.18.0 stamped without applying the 4.17.0 / 4.17.1 tables (`ud_arc_input`, `ws_arc_input`). (#1037)
@@ -835,7 +837,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Form change detection and caching improvements.
 - Large-scale flake8 and typing standardization.
 
-[unreleased]: https://github.com/giswater/plugin/compare/v4.18.1...release/4.18
+[unreleased]: https://github.com/giswater/plugin/compare/v4.18.2...release/4.18
+[4.18.2]: https://github.com/giswater/plugin/compare/v4.18.1...v4.18.2
 [4.18.1]: https://github.com/giswater/plugin/compare/v4.18.0...v4.18.1
 [4.18.0]: https://github.com/giswater/plugin/compare/v4.17.8...v4.18.0
 [4.17.8]: https://github.com/giswater/plugin/compare/v4.17.7...v4.17.8
