@@ -4237,8 +4237,10 @@ def tbl_data_changed(info, view, tbl, model, addparam, index):
     if ids not in getattr(info, f"my_json_{view}"):
         getattr(info, f"my_json_{view}")[ids] = {}
 
-    # Get edited cell
-    fieldname = model.headerData(index.column(), Qt.Orientation.Horizontal)
+    # DisplayRole is the label ("Demand"). The SQL column is UserRole / columns dict.
+    fieldname = tools_gw.get_model_column_name(tbl, index.column())
+    if not fieldname:
+        return
     field = index.data()
 
     # Fill my_json
