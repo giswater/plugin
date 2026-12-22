@@ -38,3 +38,9 @@ jobs:
           github_token: ${{ steps.app-token.outputs.token }}
           label_pattern: '^backport (release/\d+\.\d+)$'
           merge_commits: skip
+<<<<<<< HEAD
+=======
+          source_pr_number: ${{ inputs.pr_number }}
+          # On a conflict open a draft PR with the markers committed, instead of no PR at all.
+          experimental: '{"conflict_resolution": "draft_commit_conflicts"}'
+>>>>>>> 4f6f1e2 (ci: open a draft backport PR when the cherry-pick conflicts)
