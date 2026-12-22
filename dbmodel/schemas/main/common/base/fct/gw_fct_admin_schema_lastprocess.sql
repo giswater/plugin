@@ -401,11 +401,6 @@ BEGIN
 			'{"sys_table_id":"ve_node","sys_id_field":"node_id","sys_search_field":"node_id","alias":"Nodes","cat_field":"nodecat_id","orderby":"2","search_type":"node"}'
 			WHERE  parameter = 'basic_search_network_node';
 
-			UPDATE config_param_system SET value =
-			'{"sys_table_id":"ve_gully","sys_id_field":"gully_id","sys_search_field":"gully_id","alias":"Gullies","cat_field":"gullycat_id","orderby":"3","search_type":"gully"}'
-			WHERE  parameter = 'basic_search_network_gully';
-
-
 			UPDATE config_mapzones SET is_dynamic = FALSE; -- set is_dynamic to FALSE for all mapzones (only for new projects)
 
 		ELSIF v_isnew IS FALSE THEN
