@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.18.1] - 2026-12-22
+
 ### Fixed
 
 - Feature catalog fields (`nodecat_id`, `arccat_id`, `conneccat_id`, `gullycat_id`, `gullycat2_id`, `linkcat_id`) are filtered combos. Typing a catalog id that is not in the list no longer saves.
@@ -829,7 +831,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Form change detection and caching improvements.
 - Large-scale flake8 and typing standardization.
 
-[unreleased]: https://github.com/giswater/plugin/compare/v4.18.0...main
+[unreleased]: https://github.com/giswater/plugin/compare/v4.18.1...release/4.18
+[4.18.1]: https://github.com/giswater/plugin/compare/v4.18.0...v4.18.1
 [4.18.0]: https://github.com/giswater/plugin/compare/v4.17.8...v4.18.0
 [4.17.8]: https://github.com/giswater/plugin/compare/v4.17.7...v4.17.8
 [4.17.7]: https://github.com/giswater/plugin/compare/v4.17.6...v4.17.7
