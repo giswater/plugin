@@ -163,7 +163,6 @@ UPDATE sys_param_user AS t SET label = v.label, descript = v.descript FROM (
     ('feat_wjoin_vdefault', 'Default catalog for wjoin', 'Value default catalog for wjoin cat_feature'),
     ('feat_wtp_vdefault', 'Default catalog for wtp', 'Value default catalog for wtp cat_feature'),
     ('feat_x_vdefault', 'Default catalog for x', 'Value default catalog for x cat_feature'),
-    ('inp_energy_demand_charge', 'Demand Charge:', 'Additional energy charge per maximum kilowatt usage.'),
     ('inp_energy_price', 'Energy Price per Kwh:', 'Price of energy per kilowatt-hour'),
     ('inp_energy_price_pattern', 'Price Pattern:', 'ID label of a time pattern used to represent variations in energy price with time.'),
     ('inp_energy_pump_effic', 'Pump Efficiency:', 'Default pump efficiency'),
