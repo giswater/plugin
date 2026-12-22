@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.17.9] - 2026-12-22
+
 ### Fixed
 
 - Toolbox groups come from `sys_role`. `gw_fct_gettoolbox` no longer runs one query per role, and `sys_role_check` is dropped so a new role only needs a row in `sys_role`.
@@ -793,7 +795,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Form change detection and caching improvements.
 - Large-scale flake8 and typing standardization.
 
-[unreleased]: https://github.com/giswater/plugin/compare/v4.17.8...release/4.17
+[unreleased]: https://github.com/giswater/plugin/compare/v4.17.9...release/4.17
+[4.17.9]: https://github.com/giswater/plugin/compare/v4.17.8...v4.17.9
 [4.17.8]: https://github.com/giswater/plugin/compare/v4.17.7...v4.17.8
 [4.17.7]: https://github.com/giswater/plugin/compare/v4.17.6...v4.17.7
 [4.17.6]: https://github.com/giswater/plugin/compare/v4.17.5...v4.17.6
