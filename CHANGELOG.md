@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Upgrade from 4.17.x restores WS `om_state` / `conserv_state` foreign keys and form combos, and rebuilds AM schemas that 4.18.0 stamped without applying the 4.17.0 / 4.17.1 tables (`ud_arc_input`, `ws_arc_input`). (#1037)
+
 ## [4.18.1] - 2026-12-22
 
 ### Fixed

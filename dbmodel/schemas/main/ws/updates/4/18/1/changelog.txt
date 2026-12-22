@@ -1,0 +1,1 @@
+- Restore `om_state` / `conserv_state` grades, the six `sys_foreignkey` rows and the `ve_node` / `ve_arc` / `ve_connec` combos. 4.18.0 wrote that block into the already published WS 4.17.0 patch, so a 4.17.x upgrade never applied it (#1037).
