@@ -83,8 +83,9 @@ case "${MODE}" in
 
   pgtap-network)
     export GW_PARENT_PROFILE="${GW_PARENT_PROFILE:-sample}"
+    # Both suites check the same network (ws_40 + ud_40 + utils + cibs): build it once.
+    bash "${_TEST_ROOT}/bootstrap_network_inner.sh" network_ws
     for net in network_ws network_ud; do
-      bash "${_TEST_ROOT}/bootstrap_network_inner.sh" "${net}"
       TEST_GROUPS=all bash "${_TEST_ROOT}/prove_inner.sh" "${net}"
     done
     echo "pgtap-network done."

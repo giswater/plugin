@@ -46,3 +46,5 @@ jobs:
           label_pattern: '^backport (release/\d+\.\d+)$'
           merge_commits: skip
           source_pr_number: ${{ inputs.pr_number }}
+          # On a conflict open a draft PR with the markers committed, instead of no PR at all.
+          experimental: '{"conflict_resolution": "draft_commit_conflicts"}'
