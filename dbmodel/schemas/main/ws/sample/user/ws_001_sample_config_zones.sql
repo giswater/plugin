@@ -138,7 +138,6 @@ INSERT INTO config_param_user VALUES ('inp_reactions_wall_coeff_correlation', NU
 INSERT INTO config_param_user VALUES ('inp_energy_pump_effic', NULL, current_user);
 INSERT INTO config_param_user VALUES ('inp_energy_price', NULL, current_user);
 INSERT INTO config_param_user VALUES ('inp_energy_price_pattern', NULL, current_user);
-INSERT INTO config_param_user VALUES ('inp_energy_demand_charge', NULL, current_user);
 INSERT INTO config_param_user VALUES ('edit_disable_arctopocontrol', NULL, current_user);
 INSERT INTO config_param_user VALUES ('edit_disable_update_nodevalues', NULL, current_user);
 INSERT INTO config_param_user VALUES ('inp_times_hydraulic_timestep', '0:30', current_user);
