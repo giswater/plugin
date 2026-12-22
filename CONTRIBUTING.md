@@ -81,24 +81,20 @@ Once finished, open a PR. GitHub fills the [pull request template](.github/PULL_
 
 1. Every change starts as a PR to `main`. Do not push to `main` or `release/*`.
 2. Label the PR with `backport release/X.Y` for each line that needs it, or `no-backport`. A fix that goes to the LTR also goes to every newer supported line.
-<<<<<<< HEAD
-3. On merge, a bot opens one PR per label. Review and merge them like any other PR. If the cherry-pick conflicts, the bot comments the commands to run: use `git cherry-pick -x` on a branch from `release/X.Y` and open the PR by hand.
-=======
 3. On merge, a bot opens one PR per label. Review and merge them like any other PR. If the cherry-pick conflicts, the bot opens a draft PR with the conflict markers committed and comments how to finish it: resolve them, cherry-pick any commit left, and mark the PR as ready. For a PR from a fork, a maintainer runs the Backport workflow with the PR number.
->>>>>>> 4f6f1e2 (ci: open a draft backport PR when the cherry-pick conflicts)
 
 SQL patches need one more step, because an upgrade only runs the folders newer than the schema version:
 
 - Never add or edit files in `updates/M/m/p` once `vM.m.p` is published. Schemas on that version skip them.
 - Put the same idempotent SQL in the pending folder of each line that gets the fix. With 4.17.9 and 4.18.1 pending, a fix for both goes in `4/17/9` and `4/18/1`. A 4.18.0 schema never runs `4/17/9`.
-- SQL that is only for `main` goes in the pending minor folder (`4/19/0`).
+- SQL that is only for `main` goes in the pending minor folder (`4/20/0`).
 - On `main`, the pending folders of the other lines must match their release branch.
 
 Before a release, check that nothing is missing:
 
 ```bash
 git fetch origin --tags
-python3 scripts/check_release_branches.py sync origin/release/4.17 origin/release/4.18 origin/main
+python3 scripts/check_release_branches.py sync origin/release/4.17 origin/release/4.18 origin/release/4.19 origin/main
 ```
 
 ## Contributors List
