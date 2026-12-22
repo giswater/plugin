@@ -2751,6 +2751,7 @@ class GwInfo(QObject):
 
         # Tab 'Elements'
         if self.tab_main.widget(index_tab).objectName() == 'tab_elements' and not self.tab_element_loaded:
+            # Expand while filling: a collapsed group hides its children and the tables stay empty.
             grb_dscenario = self.dlg_cf.findChild(QgsCollapsibleGroupBox, 'grb_frelem_dscenario')
             if grb_dscenario is not None:
                 grb_dscenario.setCollapsed(False)
@@ -2760,6 +2761,13 @@ class GwInfo(QObject):
             # Init tab
             filter_fields = f'"{self.field_id}":{{"value":"{self.feature_id}","filterSign":"="}}'
             self._init_tab(self.complet_result, filter_fields)
+            if grb_dscenario is not None:
+                grb_dscenario.setCollapsed(True)
+                # setCollapsed() hides children only while the group is visible.
+                # currentChanged can run before the Elements page is shown.
+                QTimer.singleShot(
+                    0, lambda grb=grb_dscenario: None if isdeleted(grb) or not grb.isCollapsed()
+                    else grb.setCollapsed(True))
             self.tab_element_loaded = True
         # Tab 'EPA'
         elif self.tab_main.widget(index_tab).objectName() == 'tab_epa' and not self.tab_epa_loaded:
