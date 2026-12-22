@@ -37,6 +37,12 @@ permissions:
   contents: read
   packages: write
 
+# A new push to a pull request replaces its running tests. Branch and tag runs are
+# never cancelled: releases are checked against the result of each commit.
+concurrency:
+  group: test-db-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   pgtap-main:
     if: >-
@@ -192,7 +198,6 @@ jobs:
           docker compose -f docker-compose.test.yml down
 
   pgtap-satellites:
-    needs: [pgtap-main, profiles-smoke, update-isolated]
     if: >-
       github.event_name != 'workflow_dispatch' ||
       inputs.lane == 'all' || inputs.lane == 'pgtap-satellites'
@@ -237,7 +242,6 @@ jobs:
           docker compose -f docker-compose.test.yml down
 
   pgtap-network:
-    needs: [pgtap-satellites]
     if: >-
       github.event_name != 'workflow_dispatch' ||
       inputs.lane == 'all' || inputs.lane == 'pgtap-network'
