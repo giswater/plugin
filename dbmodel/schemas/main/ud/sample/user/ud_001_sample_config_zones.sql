@@ -11,7 +11,6 @@ UPDATE config_param_system SET value='FALSE' WHERE parameter='admin_config_contr
 
 UPDATE cat_feature SET active = TRUE;
 
-INSERT INTO config_param_user VALUES ('edit_gratecat_vdefault', 'N/I', current_user);
 INSERT INTO config_param_user VALUES ('plan_psector_gexpenses_vdefault', '19.00', current_user);
 INSERT INTO config_param_user VALUES ('plan_psector_vat_vdefault', '21.00', current_user);
 INSERT INTO config_param_user VALUES ('plan_psector_other_vdefault', '4.00', current_user);
