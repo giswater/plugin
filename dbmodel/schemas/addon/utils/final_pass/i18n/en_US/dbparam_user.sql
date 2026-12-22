@@ -79,7 +79,6 @@ UPDATE sys_param_user AS t SET label = v.label, descript = v.descript FROM (
     ('edit_featureval_fluid_vdefault', 'Featurecat fluid:', 'Featurecat for which fluid is defined'),
     ('edit_featureval_function_vdefault', 'Featurecat function:', 'Featurecat for which function is defined'),
     ('edit_featureval_location_vdefault', 'Featurecat location:', 'Featurecat for which location is defined'),
-    ('edit_gratecat_vdefault', 'Default catalog for gully (parent layer):', 'Default grate catalog when parent layer (v_edit_gully) is used'),
     ('edit_gully_automatic_link', 'Automatic link from gully to network:', 'If true, link will be automatically generated when inserting a new gully with state=1. For planified gullys, link will always be automatically generated'),
     ('edit_gully_category_vdefault', 'Gully category:', 'Default value of category type for gully'),
     ('edit_gully_fluid_vdefault', 'Gully fluid:', 'Default value of fluid type for gully'),

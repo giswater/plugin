@@ -1,0 +1,1 @@
+- Remove unused `sys_param_user` row `edit_gratecat_vdefault`.
