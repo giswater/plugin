@@ -41,6 +41,8 @@ NOTES:
   - The executing user must have sufficient privileges to change ownership
   - The target role must already exist in the database
   - sys_table is processed first to ensure catalog integrity
+  - Objects already owned by the target role are skipped: each ALTER holds a lock until the
+    transaction ends and can exhaust max_locks_per_transaction
   - Object discovery uses pg_catalog (pg_class, pg_proc), not information_schema
   - Function ownership uses pg_proc identity signatures (avoids sys_function type-name drift)
   - Returns Giswater-standard JSON response for client integration
@@ -83,6 +85,7 @@ BEGIN
 		JOIN pg_namespace n ON n.oid = c.relnamespace
 		WHERE n.nspname = v_schema
 		AND c.relkind IN ('r', 'p', 'f', 'v', 'm')
+		AND pg_get_userbyid(c.relowner) <> v_owner
 		ORDER BY s.id
 	LOOP
 		IF rec.relname = 'sys_table' THEN
@@ -103,6 +106,7 @@ BEGIN
 		JOIN pg_namespace n ON n.oid = c.relnamespace
 		WHERE n.nspname = v_schema
 		AND c.relkind = 'S'
+		AND pg_get_userbyid(c.relowner) <> v_owner
 		AND NOT EXISTS (
 			SELECT 1 FROM pg_depend d
 			WHERE d.objid = c.oid
@@ -118,6 +122,7 @@ BEGIN
 		FROM pg_proc p
 		JOIN pg_namespace n ON n.oid = p.pronamespace
 		WHERE n.nspname = v_schema
+		AND pg_get_userbyid(p.proowner) <> v_owner
 	LOOP
 		EXECUTE format('ALTER FUNCTION %s OWNER TO %I', rec.func_sig, v_owner);
 	END LOOP;
