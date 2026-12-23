@@ -540,7 +540,7 @@ BEGIN
 		END IF;
 
 		IF NEW.function_type IS NULL THEN
-			NEW.function_type = (SELECT value FROM config_param_user WHERE parameter = 'node_function_vdefault' AND cur_user = current_user);
+			NEW.function_type = (SELECT value FROM config_param_user WHERE parameter = 'edit_node_function_vdefault' AND cur_user = current_user);
 		END IF;
 
 		--top_elev from raster
