@@ -29,7 +29,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('rpt_nodeflooding_sum', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('rpt_nodeflooding_sum', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('rpt_nodeflooding_sum', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('rpt_nodeflooding_sum', 'node_id', 'varchar(50)', 'Column node_id should be varchar(50)');
 SELECT col_type_is('rpt_nodeflooding_sum', 'hour_flood', 'numeric(12,4)', 'Column hour_flood should be numeric(12,4)');
 SELECT col_type_is('rpt_nodeflooding_sum', 'max_rate', 'numeric(12,4)', 'Column max_rate should be numeric(12,4)');

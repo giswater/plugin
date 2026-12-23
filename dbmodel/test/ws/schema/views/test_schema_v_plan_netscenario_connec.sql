@@ -36,7 +36,7 @@ SELECT col_type_is('v_plan_netscenario_connec', 'dma_id', 'int4', 'Column dma_id
 SELECT col_type_is('v_plan_netscenario_connec', 'pattern_id', 'varchar(16)', 'Column pattern_id should be varchar(16)');
 SELECT col_type_is('v_plan_netscenario_connec', 'the_geom', 'geometry(point, SRID_VALUE)', 'Column the_geom should be geometry(point, SRID_VALUE)');
 SELECT col_type_is('v_plan_netscenario_connec', 'conneccat_id', 'varchar(30)', 'Column conneccat_id should be varchar(30)');
-SELECT col_type_is('v_plan_netscenario_connec', 'connec_type', 'varchar(18)', 'Column connec_type should be varchar(18)');
+SELECT col_type_is('v_plan_netscenario_connec', 'connec_type', 'varchar(30)', 'Column connec_type should be varchar(30)');
 SELECT col_type_is('v_plan_netscenario_connec', 'epa_type', 'text', 'Column epa_type should be text');
 SELECT col_type_is('v_plan_netscenario_connec', 'state', 'int2', 'Column state should be int2');
 SELECT col_type_is('v_plan_netscenario_connec', 'state_type', 'int2', 'Column state_type should be int2');

@@ -30,7 +30,7 @@ SELECT columns_are(
 -- Check column types
 SELECT col_type_is('v_price_x_arc', 'arc_id', 'int4', 'Column arc_id should be int4');
 SELECT col_type_is('v_price_x_arc', 'catalog_id', 'varchar(30)', 'Column catalog_id should be varchar(30)');
-SELECT col_type_is('v_price_x_arc', 'price_id', 'varchar(16)', 'Column price_id should be varchar(16)');
+SELECT col_type_is('v_price_x_arc', 'price_id', 'varchar(30)', 'Column price_id should be varchar(30)');
 SELECT col_type_is('v_price_x_arc', 'unit', 'varchar(5)', 'Column unit should be varchar(5)');
 SELECT col_type_is('v_price_x_arc', 'descript', 'varchar(100)', 'Column descript should be varchar(100)');
 SELECT col_type_is('v_price_x_arc', 'cost', 'numeric(14,2)', 'Column cost should be numeric(14,2)');

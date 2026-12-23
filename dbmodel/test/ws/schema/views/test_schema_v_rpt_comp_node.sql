@@ -38,8 +38,8 @@ SELECT col_type_is('v_rpt_comp_node', 'node_id', 'varchar(16)', 'Column node_id 
 SELECT col_type_is('v_rpt_comp_node', 'node_type', 'varchar(30)', 'Column node_type should be varchar(30)');
 SELECT col_type_is('v_rpt_comp_node', 'sector_id', 'int4', 'Column sector_id should be int4');
 SELECT col_type_is('v_rpt_comp_node', 'nodecat_id', 'varchar(30)', 'Column nodecat_id should be varchar(30)');
-SELECT col_type_is('v_rpt_comp_node', 'result_id_main', 'varchar(30)', 'Column result_id_main should be varchar(30)');
-SELECT col_type_is('v_rpt_comp_node', 'result_id_compare', 'varchar(30)', 'Column result_id_compare should be varchar(30)');
+SELECT col_type_is('v_rpt_comp_node', 'result_id_main', 'varchar(50)', 'Column result_id_main should be varchar(50)');
+SELECT col_type_is('v_rpt_comp_node', 'result_id_compare', 'varchar(50)', 'Column result_id_compare should be varchar(50)');
 SELECT col_type_is('v_rpt_comp_node', 'top_elev', 'numeric', 'Column top_elev should be numeric');
 SELECT col_type_is('v_rpt_comp_node', 'demand_max_main', 'numeric', 'Column demand_max_main should be numeric');
 SELECT col_type_is('v_rpt_comp_node', 'demand_max_compare', 'numeric', 'Column demand_max_compare should be numeric');

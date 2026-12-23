@@ -35,7 +35,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('v_rpt_arc_stats', 'arc_id', 'varchar(16)', 'Column arc_id should be varchar(16)');
-SELECT col_type_is('v_rpt_arc_stats', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('v_rpt_arc_stats', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('v_rpt_arc_stats', 'flow_units', 'text', 'Column flow_units should be text');
 SELECT col_type_is('v_rpt_arc_stats', 'quality_units', 'text', 'Column quality_units should be text');
 SELECT col_type_is('v_rpt_arc_stats', 'arc_type', 'varchar(30)', 'Column arc_type should be varchar(30)');

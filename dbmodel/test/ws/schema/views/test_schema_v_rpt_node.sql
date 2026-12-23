@@ -34,7 +34,7 @@ SELECT col_type_is('v_rpt_node', 'node_id', 'varchar(16)', 'Column node_id shoul
 SELECT col_type_is('v_rpt_node', 'node_type', 'varchar(30)', 'Column node_type should be varchar(30)');
 SELECT col_type_is('v_rpt_node', 'sector_id', 'int4', 'Column sector_id should be int4');
 SELECT col_type_is('v_rpt_node', 'nodecat_id', 'varchar(30)', 'Column nodecat_id should be varchar(30)');
-SELECT col_type_is('v_rpt_node', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('v_rpt_node', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('v_rpt_node', 'flow_units', 'text', 'Column flow_units should be text');
 SELECT col_type_is('v_rpt_node', 'top_elev', 'numeric', 'Column top_elev should be numeric');
 SELECT col_type_is('v_rpt_node', 'demand', 'numeric', 'Column demand should be numeric');

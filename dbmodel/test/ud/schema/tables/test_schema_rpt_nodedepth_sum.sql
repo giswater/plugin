@@ -29,7 +29,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('rpt_nodedepth_sum', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('rpt_nodedepth_sum', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('rpt_nodedepth_sum', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('rpt_nodedepth_sum', 'node_id', 'varchar(50)', 'Column node_id should be varchar(50)');
 SELECT col_type_is('rpt_nodedepth_sum', 'swnod_type', 'varchar(18)', 'Column swnod_type should be varchar(18)');
 SELECT col_type_is('rpt_nodedepth_sum', 'aver_depth', 'numeric(12,4)', 'Column aver_depth should be numeric(12,4)');

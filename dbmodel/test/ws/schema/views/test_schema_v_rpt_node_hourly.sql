@@ -32,7 +32,7 @@ SELECT columns_are(
 SELECT col_type_is('v_rpt_node_hourly', 'id', 'int4', 'Column id should be int4');
 SELECT col_type_is('v_rpt_node_hourly', 'node_id', 'varchar(16)', 'Column node_id should be varchar(16)');
 SELECT col_type_is('v_rpt_node_hourly', 'sector_id', 'int4', 'Column sector_id should be int4');
-SELECT col_type_is('v_rpt_node_hourly', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('v_rpt_node_hourly', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('v_rpt_node_hourly', 'flow_units', 'text', 'Column flow_units should be text');
 SELECT col_type_is('v_rpt_node_hourly', 'elevation', 'numeric', 'Column elevation should be numeric');
 SELECT col_type_is('v_rpt_node_hourly', 'demand', 'numeric', 'Column demand should be numeric');

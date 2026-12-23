@@ -1,0 +1,1 @@
+- Replay AM 4.17.0 and 4.17.1 on schemas that reached 4.18.0 with the pre-prefix tables (`arc_input`, no `ud_arc_input`). Finish the 4.17 WS view and parent TOC names the 4.17.0 patch leaves behind, then reapply the 4.18.0 view rename and grade polarity. Compliance is flipped only on tables 4.18.0 skipped (#1037).

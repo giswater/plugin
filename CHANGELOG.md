@@ -9,17 +9,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Replace feature works on links. The old link becomes obsolete and the new one keeps its geometry, ends, mapzones and common addfields; the connec or gully stays connected and open psectors point to the new link.
+
+## [4.19.0] - 2026-12-22
+
+### Added
+
+- Activity trace when the audit addon is installed: entered flows and a fixed list of `gw_fct_*` calls go to `audit.activity` (48 h), every `gw_fct_*` failure to `audit.error` (7 days), and a trigger rolls both up per user and day into `audit.activity_user` (#987).
 - Activity rows carry a session id, the plugin version and the tool that was open. Allowlisted calls and `audit.error` keep the feature id and the ids those calls send (`action_mode`, `psectorId`, `psector_id`, `dscenario_id`, `mincutId`, `mapzoneId`, …) (#987).
 - Review manager (Utils managers) lists proposed feature changes from `feature_edit_request` and opens each one with the current value next to the proposed widget. Accept writes the edited values through the child view and stores them in `review_changes`; reject only stores the annotation. Pending reviews show Current | Proposed; accepted reviews show Proposed | Applied (#982).
+- Store exploitation, municipality, psector and dscenario selectors in EPA result network stats.
+- Arc fusion lets you pick `sys_code` the same way as `asset_id`. Arc divide asks whether to keep `asset_id` and `sys_code` on the two new arcs.
 
 ### Fixed
 
+- A Go2EPA result name of 31–50 characters fits the child result tables. `result_id` on `rpt_*`, the rpt selectors, `temp_arc`, `temp_node` and `archived_rpt_*` is `varchar(50)` (`archived_rpt_inp_pattern_value` was `varchar(16)`). `anl_*` stays `varchar(16)` (#1023).
+- Foreign key columns are as wide as the key they reference. Price ids (`plan_price.id`, `pricecat_id`, `plan_price_compost`, `plan_psector_x_other.price_id`, `plan_reh_result_*.pcompost_id` and every `*_cost` column on the catalogs) are `varchar(30)` like the catalog ids that `gw_fct_import_catalog` and `gw_fct_import_dbprices` write into them. Also widened: `soilcat_id`, `plan_arc_x_pavement.pavcat_id`, `cat_arc.shape` / `cat_link.shape`, `arc.arc_type`, `cat_connec.connec_type`, `man_netgully.gullycat_id`, `plan_reh_result_arc.arc_type`, `element.workcat_id(_end)`, `doc_x_workcat.workcat_id` and `doc_x_visit.visit_id` (`int8`). Brand and model are `varchar(50)` in ud as in ws. New `gw_fct_admin_widen_columns` (3590) does the widening for every 4.19.0 patch (#1023).
 - Publication decodes `state` from the full `value_state` catalog, so planified rows keep `state_name` and a `sys_domain` entry when the form query hides that state. `state_type` stays its own domain. Column descriptions cover inventory state, lengths (`COALESCE(custom_length, gis_length)` in metres), `sys_type` / `arc_type`, `is_operative`, mapzone ids and valve `closed` / `broken` (#1003).
 - Feature catalog fields (`nodecat_id`, `arccat_id`, `conneccat_id`, `gullycat_id`, `gullycat2_id`, `linkcat_id`) are filtered combos. Typing a catalog id that is not in the list no longer saves.
 - Toolbox groups come from `sys_role`. `gw_fct_gettoolbox` no longer runs one query per role, and `sys_role_check` is dropped so a new role only needs a row in `sys_role`.
 - EPA selector loads result layers by `sys_table` context, so UD compare layers are not added when compare is empty.
 - Double-click on a CMMS attachment opens the file instead of the attachment dialog (#1004).
 - A feature-info tab that shares an `orderby` is inserted beside that tab, and every later tab shifts by one, instead of being pushed to the end.
+- Replace feature `Keep asset id` now honours the checkbox. Unchecked, the new feature does not receive the old `asset_id`.
+- Upgrade from 4.17.x restores WS `om_state` / `conserv_state` foreign keys and form combos, and rebuilds AM schemas that 4.18.0 stamped without applying the 4.17.0 / 4.17.1 tables (`ud_arc_input`, `ws_arc_input`). (#1037)
+- Upgrades keep the `gw_trg_edit_controls` triggers, and schemas that lost them in an earlier upgrade get them back. Without them, features with a `lock_level` could be edited or deleted and mapzones 0 and -1 were not protected.
+- Deleting a psector no longer runs `ALTER TABLE arc DISABLE TRIGGER`. It sets `edit_disable_arc_fkarray` and the arc FK check is skipped while the flag is true (#1007).
+- `xyz_date` is saved on insert and update: node and connec in WS, connec and gully in UD (#1005).
+- Replace feature keeps mapzone `nodeParent` and the EPA values in sync for node types whose id is not the feature class, such as custom meters (#1013).
+- Clearing `ymax` on a UD node keeps it empty instead of filling it again from the invert.
+- Editing a WS node updates `custom_top_elev` only when it changes, so unrelated edits do not fire its triggers.
+- Arc fusion lists only active arc catalogs. When both arcs share an inactive catalog the combo stays empty instead of picking another one.
+- CIBS integration renames and re-links the remaining parent tables and foreign keys.
+- Arc divide keeps `exit_id` on links that exit on a node. It was overwritten with the id of the new arc.
+- Edits in the EPA tables of the info form are saved with the SQL column name instead of the translated header.
+- Creating or duplicating a netscenario copies `expl_id`, `muni_id` and `sector_id` to its dma and presszone rows.
+- A netscenario mapzone in conflict clears its old polygon, and the conflict layers load even when their style fails.
+- When a node becomes a valve and already has an `inp_valve` row, empty fields take the `epa_valve_vdefault_*` values.
 
 ## [4.18.0] - 2026-11-26
 
@@ -29,7 +55,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CMMS satellite integrated with each ws/ud parent. The feature info form gets `tab_cmms` (visits and attachments, linked by `sys_code`). Unlinking or dropping CMMS removes the tab and the views and keeps the cmms data.
 - Add `synoptic_id` and `synoptic_geom` to `mapzone_graph` / `plan_netscenario_mapzone_graph` for mapzone synoptic layout (#965).
 - Synoptic layers `v_synoptic_line_<type>` and `v_synoptic_point_<type>` for scada, dma, sector, and the project-specific mapzones (ws: dqa, presszone, supplyzone; ud: dwfzone). SCADA geometry is the schematic `synoptic_geom` (SRID 0). Mapzone lines join the border node to the zone polygon; `flow_sign` keeps the direction (`1` node→zone, `-1` zone→node) (#977).
-- Activity trace when the audit addon is installed: entered flows and a fixed list of `gw_fct_*` calls go to `audit.activity` (48 h), every `gw_fct_*` failure to `audit.error` (7 days), and a trigger rolls both up per user and day into `audit.activity_user` (#987).
 - `gw_fct_getfeatures` applies `OFFSET (page - 1) * limit` from `pageInfo.page`. `lastPage` is `ceil(count / limit)`, the last 1-based page.
 - Change feature type rewrites `code` from the target `cat_feature`: `custom_code_autofill` clears it so the edit trigger regenerates it, `code_autofill` alone copies the feature id, and both false leaves the current code.
 - Arc fusion and arc divide give each new arc its own `code`. An explicit `data.code` wins on fusion; otherwise `custom_code_autofill` generates it and `code_autofill` copies the new `arc_id`. Both false leaves `code` null. On divide, `edit_arc_divide.setOldCode` still copies the parent `code` when `custom_code_autofill` is false.
@@ -826,7 +851,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Form change detection and caching improvements.
 - Large-scale flake8 and typing standardization.
 
-[unreleased]: https://github.com/giswater/plugin/compare/v4.18.0...main
+[unreleased]: https://github.com/giswater/plugin/compare/v4.19.0...main
+[4.19.0]: https://github.com/giswater/plugin/compare/v4.18.0...v4.19.0
 [4.18.0]: https://github.com/giswater/plugin/compare/v4.17.8...v4.18.0
 [4.17.8]: https://github.com/giswater/plugin/compare/v4.17.7...v4.17.8
 [4.17.7]: https://github.com/giswater/plugin/compare/v4.17.6...v4.17.7

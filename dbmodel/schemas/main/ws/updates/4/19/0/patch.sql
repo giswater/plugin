@@ -23,3 +23,301 @@ LEFT JOIN ve_arc a ON r.table_name = 'arc' AND a.arc_id = r.table_id
 LEFT JOIN ve_connec c ON r.table_name = 'connec' AND c.connec_id = r.table_id
 LEFT JOIN ve_link l ON r.table_name = 'link' AND l.link_id = r.table_id
 LEFT JOIN edit_typevalue et ON et.typevalue = 'review_status' AND et.id = r.status::text;
+
+-- Connect to network: closest node / picked node, same controls UD already has.
+INSERT INTO config_typevalue (typevalue, id, idval, camelstyle, addparam)
+VALUES('layout_name_typevalue', 'lyt_node_selection', 'lyt_node_selection', 'lytNodeSelection', '{"lytOrientation": "horizontal"}'::json)
+ON CONFLICT (typevalue, id) DO NOTHING;
+
+INSERT INTO config_form_fields (formname, formtype, tabname, columnname, layoutname, layoutorder, "datatype", widgettype, "label", tooltip, placeholder, ismandatory, isparent, iseditable, isautoupdate, isfilter, dv_querytext, dv_orderby_id, dv_isnullvalue, dv_parent_id, dv_querytext_filterc, stylesheet, widgetcontrols, widgetfunction, linkedobject, hidden, web_layoutorder)
+VALUES
+('generic', 'link_to_connec', 'tab_none', 'force_node', 'lyt_link_configuration', 4, 'boolean', 'check', 'Force node:', 'Search closest node ignoring arcs (applies max distance)', NULL, false, false, true, false, false, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, 0),
+('generic', 'link_to_connec', 'tab_none', 'node_id', 'lyt_node_selection', 1, 'text', 'text', 'Connect to node:', 'Node Id', NULL, false, NULL, false, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, 0),
+('generic', 'link_to_connec', 'tab_none', 'btn_set_to_node', 'lyt_node_selection', 2, NULL, 'button', NULL, 'Set to node', NULL, false, false, true, false, false, NULL, NULL, NULL, NULL, NULL, '{
+  "icon": "137"
+}'::json, NULL, NULL, NULL, false, 0)
+ON CONFLICT (formname, formtype, columnname, tabname) DO NOTHING;
+
+-- state_id = COALESCE(pp.state, feature.state) is opaque to eqsel (default 0.005).
+-- Keep the feature state column bare so the planner uses its statistics. Same rows. (#1008)
+
+CREATE OR REPLACE VIEW vf_link AS
+SELECT
+  l.link_id,
+  pp.state AS p_state
+FROM
+  link l
+  LEFT JOIN LATERAL (
+    SELECT
+      x.connec_id,
+      x.psector_id
+    FROM
+      (
+        SELECT
+          1
+        WHERE
+          (
+            EXISTS (
+              SELECT
+                1
+              FROM
+                selector_psector sp
+              WHERE
+                sp.cur_user = CURRENT_USER
+            )
+          )
+      ) gate
+      CROSS JOIN LATERAL (
+        SELECT
+          pp1.connec_id,
+          pp1.psector_id
+        FROM
+          plan_psector_x_connec pp1
+        WHERE
+          pp1.connec_id = l.feature_id
+          AND (
+            pp1.psector_id IN (
+              SELECT
+                sp.psector_id
+              FROM
+                selector_psector sp
+              WHERE
+                sp.cur_user = CURRENT_USER
+            )
+          )
+        ORDER BY
+          pp1.psector_id DESC
+        LIMIT
+          1
+      ) x
+  ) last_ps ON TRUE
+  LEFT JOIN LATERAL (
+    SELECT
+      x.state
+    FROM
+      (
+        SELECT
+          1
+        WHERE
+          last_ps.psector_id IS NOT NULL
+      ) gate
+      CROSS JOIN LATERAL (
+        SELECT
+          pp2.state
+        FROM
+          plan_psector_x_connec pp2
+        WHERE
+          pp2.link_id = l.link_id
+          AND pp2.psector_id = last_ps.psector_id
+        LIMIT
+          1
+      ) x
+  ) pp ON TRUE
+WHERE
+  (
+    (
+      pp.state IS NULL
+      AND EXISTS (
+        SELECT
+          1
+        FROM
+          selector_state ss
+        WHERE
+          ss.cur_user = CURRENT_USER
+          AND ss.state_id = l.state
+      )
+    )
+    OR (
+      pp.state IS NOT NULL
+      AND EXISTS (
+        SELECT
+          1
+        FROM
+          selector_state ss
+        WHERE
+          ss.cur_user = CURRENT_USER
+          AND ss.state_id = pp.state
+      )
+    )
+  )
+  AND (
+    (
+      l.sector_id IN (
+        SELECT
+          ssec.sector_id
+        FROM
+          selector_sector ssec
+        WHERE
+          ssec.cur_user = CURRENT_USER
+      )
+    )
+    OR pp.state IS NOT NULL
+  )
+  AND (
+    l.muni_id IN (
+      SELECT
+        sm.muni_id
+      FROM
+        selector_municipality sm
+      WHERE
+        sm.cur_user = CURRENT_USER
+    )
+  )
+  AND (
+    EXISTS (
+      SELECT
+        1
+      FROM
+        selector_expl se
+      WHERE
+        se.cur_user = CURRENT_USER
+        AND (
+          se.expl_id = l.expl_id
+          OR (se.expl_id = ANY (l.expl_visibility))
+        )
+    )
+  );
+
+CREATE OR REPLACE VIEW vf_connec AS
+SELECT
+  c.connec_id,
+  pp.state AS p_state,
+  pp.arc_id AS p_arc_id,
+  pp.exit_id AS p_pjoint_id,
+  pp.exit_type AS p_pjoint_type
+FROM
+  connec c
+  LEFT JOIN LATERAL (
+    SELECT
+      x.state,
+      x.arc_id,
+      x.exit_id,
+      x.exit_type
+    FROM
+      (
+        SELECT
+          1
+        WHERE
+          (
+            EXISTS (
+              SELECT
+                1
+              FROM
+                selector_psector sp
+              WHERE
+                sp.cur_user = CURRENT_USER
+            )
+          )
+      ) gate
+      CROSS JOIN LATERAL (
+        SELECT
+          pp_1.state,
+          pp_1.arc_id,
+          l.exit_id,
+          l.exit_type
+        FROM
+          plan_psector_x_connec pp_1
+          LEFT JOIN link l ON l.link_id = pp_1.link_id
+          AND l.state = 2
+        WHERE
+          pp_1.connec_id = c.connec_id
+          AND (
+            pp_1.psector_id IN (
+              SELECT
+                sp.psector_id
+              FROM
+                selector_psector sp
+              WHERE
+                sp.cur_user = CURRENT_USER
+            )
+          )
+        ORDER BY
+          pp_1.psector_id DESC,
+          pp_1.state DESC
+        LIMIT
+          1
+      ) x
+  ) pp ON TRUE
+WHERE
+  (
+    (
+      pp.state IS NULL
+      AND EXISTS (
+        SELECT
+          1
+        FROM
+          selector_state ss
+        WHERE
+          ss.cur_user = CURRENT_USER
+          AND ss.state_id = c.state
+      )
+    )
+    OR (
+      pp.state IS NOT NULL
+      AND EXISTS (
+        SELECT
+          1
+        FROM
+          selector_state ss
+        WHERE
+          ss.cur_user = CURRENT_USER
+          AND ss.state_id = pp.state
+      )
+    )
+  )
+  AND (
+    (
+      c.sector_id IN (
+        SELECT
+          ssec.sector_id
+        FROM
+          selector_sector ssec
+        WHERE
+          ssec.cur_user = CURRENT_USER
+      )
+    )
+    OR pp.state IS NOT NULL
+  )
+  AND (
+    c.muni_id IN (
+      SELECT
+        sm.muni_id
+      FROM
+        selector_municipality sm
+      WHERE
+        sm.cur_user = CURRENT_USER
+    )
+  )
+  AND (
+    EXISTS (
+      SELECT
+        1
+      FROM
+        selector_expl se
+      WHERE
+        se.cur_user = CURRENT_USER
+        AND (
+          se.expl_id = c.expl_id
+          OR (se.expl_id = ANY (c.expl_visibility))
+        )
+    )
+  );
+
+
+-- ws EPA result_id to varchar(50), as in the common patch. onBlocked raise.
+SELECT gw_fct_admin_widen_columns($${"data":{"onBlocked":"raise", "columns":[
+	{"table":"rpt_energy_usage", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"rpt_hydraulic_status", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"rpt_arc_stats", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"rpt_node_stats", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_energy_usage", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_hydraulic_status", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_arc_stats", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_node_stats", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_inp_pattern_value", "column":"result_id", "dataType":"varchar(50)"}
+]}}$$);
+
+-- ws catalog keys stored narrower than the catalog they reference. onBlocked skip.
+SELECT gw_fct_admin_widen_columns($${"data":{"onBlocked":"skip", "columns":[
+	{"table":"cat_connec", "column":"connec_type", "dataType":"varchar(30)"}
+]}}$$);

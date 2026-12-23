@@ -32,7 +32,7 @@ SELECT col_type_is('v_ui_plan_node_cost', 'node_id', 'int4', 'Column node_id sho
 SELECT col_type_is('v_ui_plan_node_cost', 'orderby', 'int4', 'Column orderby should be int4');
 SELECT col_type_is('v_ui_plan_node_cost', 'identif', 'text', 'Column identif should be text');
 SELECT col_type_is('v_ui_plan_node_cost', 'catalog_id', 'varchar(30)', 'Column catalog_id should be varchar(30)');
-SELECT col_type_is('v_ui_plan_node_cost', 'price_id', 'varchar(16)', 'Column price_id should be varchar(16)');
+SELECT col_type_is('v_ui_plan_node_cost', 'price_id', 'varchar(30)', 'Column price_id should be varchar(30)');
 SELECT col_type_is('v_ui_plan_node_cost', 'unit', 'varchar(5)', 'Column unit should be varchar(5)');
 SELECT col_type_is('v_ui_plan_node_cost', 'descript', 'varchar(100)', 'Column descript should be varchar(100)');
 SELECT col_type_is('v_ui_plan_node_cost', 'cost', 'numeric(14,2)', 'Column cost should be numeric(14,2)');

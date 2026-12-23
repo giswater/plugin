@@ -31,7 +31,7 @@ SELECT columns_are(
 SELECT col_type_is('v_plan_psector_budget_other', 'id', 'int4', 'Column id should be int4');
 SELECT col_type_is('v_plan_psector_budget_other', 'psector_id', 'int4', 'Column psector_id should be int4');
 SELECT col_type_is('v_plan_psector_budget_other', 'psector_type', 'int4', 'Column psector_type should be int4');
-SELECT col_type_is('v_plan_psector_budget_other', 'price_id', 'varchar(16)', 'Column price_id should be varchar(16)');
+SELECT col_type_is('v_plan_psector_budget_other', 'price_id', 'varchar(30)', 'Column price_id should be varchar(30)');
 SELECT col_type_is('v_plan_psector_budget_other', 'descript', 'varchar(100)', 'Column descript should be varchar(100)');
 SELECT col_type_is('v_plan_psector_budget_other', 'price', 'numeric(14,2)', 'Column price should be numeric(14,2)');
 SELECT col_type_is('v_plan_psector_budget_other', 'measurement', 'numeric(12,2)', 'Column measurement should be numeric(12,2)');

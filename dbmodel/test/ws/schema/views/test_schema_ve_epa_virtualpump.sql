@@ -43,7 +43,7 @@ SELECT col_type_is('ve_epa_virtualpump', 'pump_type', 'varchar(16)', 'Column pum
 SELECT col_type_is('ve_epa_virtualpump', 'effic_curve_id', 'varchar(18)', 'Column effic_curve_id should be varchar(18)');
 SELECT col_type_is('ve_epa_virtualpump', 'energy_price', 'float8', 'Column energy_price should be float8');
 SELECT col_type_is('ve_epa_virtualpump', 'energy_pattern_id', 'varchar(18)', 'Column energy_pattern_id should be varchar(18)');
-SELECT col_type_is('ve_epa_virtualpump', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('ve_epa_virtualpump', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('ve_epa_virtualpump', 'flowmax', 'numeric', 'Column flowmax should be numeric');
 SELECT col_type_is('ve_epa_virtualpump', 'flowmin', 'numeric', 'Column flowmin should be numeric');
 SELECT col_type_is('ve_epa_virtualpump', 'flowavg', 'numeric(12,2)', 'Column flowavg should be numeric(12,2)');

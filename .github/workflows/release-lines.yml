@@ -1,0 +1,57 @@
+name: 🌿 Release lines
+
+on:
+  pull_request:
+    branches: [main, 'release/**']
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+  schedule:
+    - cron: '0 5 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backport-label:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require a backport decision
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          if [[ ",${LABELS}," == *",no-backport,"* || ",${LABELS}," == *",backport release/"* ]]; then
+            exit 0
+          fi
+          echo "::error::Add 'backport release/X.Y' for each release line that needs this change, or 'no-backport'."
+          exit 1
+
+  frozen-patches:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      # The backport bot commits the markers when a cherry-pick conflicts.
+      - name: No conflict markers
+        run: |
+          if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- . ':!packages'; then
+            echo "::error::Resolve the conflict markers before merging."
+            exit 1
+          fi
+      - name: Published patch folders are read-only
+        run: python3 scripts/check_release_branches.py frozen "origin/${{ github.base_ref }}" HEAD
+
+  sync:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    env:
+      # Supported lines, oldest first. Update on every minor release.
+      RELEASE_LINES: origin/release/4.17 origin/release/4.18 origin/release/4.19 origin/main
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Every fix is in every newer line
+        run: python3 scripts/check_release_branches.py sync $RELEASE_LINES

@@ -55,8 +55,8 @@ SELECT col_type_is('ve_element_estep', 'location_type', 'varchar(50)', 'Column l
 SELECT col_type_is('ve_element_estep', 'observ', 'varchar(254)', 'Column observ should be varchar(254)');
 SELECT col_type_is('ve_element_estep', 'comment', 'varchar(254)', 'Column comment should be varchar(254)');
 SELECT col_type_is('ve_element_estep', 'link', 'varchar(512)', 'Column link should be varchar(512)');
-SELECT col_type_is('ve_element_estep', 'workcat_id', 'varchar(30)', 'Column workcat_id should be varchar(30)');
-SELECT col_type_is('ve_element_estep', 'workcat_id_end', 'varchar(30)', 'Column workcat_id_end should be varchar(30)');
+SELECT col_type_is('ve_element_estep', 'workcat_id', 'varchar(255)', 'Column workcat_id should be varchar(255)');
+SELECT col_type_is('ve_element_estep', 'workcat_id_end', 'varchar(255)', 'Column workcat_id_end should be varchar(255)');
 SELECT col_type_is('ve_element_estep', 'builtdate', 'date', 'Column builtdate should be date');
 SELECT col_type_is('ve_element_estep', 'enddate', 'date', 'Column enddate should be date');
 SELECT col_type_is('ve_element_estep', 'ownercat_id', 'varchar(30)', 'Column ownercat_id should be varchar(30)');

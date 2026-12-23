@@ -27,7 +27,7 @@ SELECT columns_are(
 );
 
 -- Check column types
-SELECT col_type_is('selector_rpt_main', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('selector_rpt_main', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('selector_rpt_main', 'cur_user', 'text', 'Column cur_user should be text');
 
 -- Check foreign keys

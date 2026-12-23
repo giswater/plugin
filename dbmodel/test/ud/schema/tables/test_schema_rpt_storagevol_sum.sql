@@ -29,7 +29,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('rpt_storagevol_sum', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('rpt_storagevol_sum', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('rpt_storagevol_sum', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('rpt_storagevol_sum', 'node_id', 'varchar(50)', 'Column node_id should be varchar(50)');
 SELECT col_type_is('rpt_storagevol_sum', 'aver_vol', 'numeric(12,4)', 'Column aver_vol should be numeric(12,4)');
 SELECT col_type_is('rpt_storagevol_sum', 'avg_full', 'numeric(12,4)', 'Column avg_full should be numeric(12,4)');

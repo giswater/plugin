@@ -27,7 +27,7 @@ SELECT columns_are(
 );
 
 -- Check column types
-SELECT col_type_is('cat_brand', 'id', 'varchar(30)', 'Column id should be varchar(30)');
+SELECT col_type_is('cat_brand', 'id', 'varchar(50)', 'Column id should be varchar(50)');
 SELECT col_type_is('cat_brand', 'descript', 'text', 'Column descript should be text');
 SELECT col_type_is('cat_brand', 'link', 'varchar(512)', 'Column link should be varchar(512)');
 SELECT col_type_is('cat_brand', 'active', 'bool', 'Column active should be bool');

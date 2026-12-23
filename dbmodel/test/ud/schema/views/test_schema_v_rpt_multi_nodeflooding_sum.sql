@@ -31,7 +31,7 @@ SELECT columns_are(
 -- Check column types
 SELECT col_type_is('v_rpt_multi_nodeflooding_sum', 'id', 'int4', 'Column id should be int4');
 SELECT col_type_is('v_rpt_multi_nodeflooding_sum', 'node_id', 'varchar(50)', 'Column node_id should be varchar(50)');
-SELECT col_type_is('v_rpt_multi_nodeflooding_sum', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('v_rpt_multi_nodeflooding_sum', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('v_rpt_multi_nodeflooding_sum', 'node_type', 'varchar(30)', 'Column node_type should be varchar(30)');
 SELECT col_type_is('v_rpt_multi_nodeflooding_sum', 'nodecat_id', 'varchar(30)', 'Column nodecat_id should be varchar(30)');
 SELECT col_type_is('v_rpt_multi_nodeflooding_sum', 'hour_flood', 'numeric', 'Column hour_flood should be numeric');

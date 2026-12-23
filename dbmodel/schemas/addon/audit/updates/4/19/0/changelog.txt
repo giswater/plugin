@@ -1,1 +1,2 @@
 - Activity trace in the audit schema: `activity` (48 h), `error` (7 days) and a user-day rollup `activity_user`, filled by an insert trigger and not purged (#987).
+- `audit.error.body` stores the session, the open tool and the same ids as `audit.activity` (#987).

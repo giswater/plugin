@@ -70,7 +70,7 @@ SELECT col_type_is('node', 'minsector_id', 'int4', 'Column minsector_id should b
 SELECT col_type_is('node', 'dwfzone_outfall', 'int4[]', 'Column dwfzone_outfall should be int4[]');
 SELECT col_type_is('node', 'drainzone_outfall', 'int4[]', 'Column drainzone_outfall should be int4[]');
 SELECT col_type_is('node', 'pavcat_id', 'text', 'Column pavcat_id should be text');
-SELECT col_type_is('node', 'soilcat_id', 'varchar(16)', 'Column soilcat_id should be varchar(16)');
+SELECT col_type_is('node', 'soilcat_id', 'varchar(30)', 'Column soilcat_id should be varchar(30)');
 SELECT col_type_is('node', 'function_type', 'varchar(50)', 'Column function_type should be varchar(50)');
 SELECT col_type_is('node', 'category_type', 'varchar(50)', 'Column category_type should be varchar(50)');
 SELECT col_type_is('node', 'location_type', 'varchar(50)', 'Column location_type should be varchar(50)');
