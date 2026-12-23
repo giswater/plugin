@@ -10020,7 +10020,7 @@ def reflow_manager_toolbar(group_box, widget_names, label_names=(), layout=None)
     """Keep the opened toolbar on one row. Wrap it only after the info panel narrows that pane."""
 
     layout = layout if layout is not None else group_box.layout()
-    layout.setSizeConstraint(QLayout.SetNoConstraint)
+    layout.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
     group_box.setMinimumWidth(160)
     widgets = []
     for name in widget_names:
