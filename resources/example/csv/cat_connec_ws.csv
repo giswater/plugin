@@ -1,6 +1,5 @@
-id,system_id,epa_default,code_autofill,shortcut_key,link_path,descript,active
-WJOIN,WJOIN,JUNCTION,true,Alt+M,,Wjoin,true
-FOUNTAIN,FOUNTAIN,JUNCTION,true,Alt+N,,Ornamental fountain,true
-GREENTAP,GREENTAP,JUNCTION,true,Alt+G,,Greentap,true
-TAP,TAP,JUNCTION,true,Alt+C,,Water source,false
-VCONNEC,WJOIN,JUNCTION,true,Alt+U,,Virtual connec,false
+id,connectype_id,matcat_id,pnom,dnom,dint,dext,descript,link,brand,model,svg,active,label
+WJOIN-DN25,WJOIN,PVC,16,25,25,32,Service connection,,,,true,
+FOUNTAIN-DN25,FOUNTAIN,PVC,16,25,25,32,Ornamental fountain,,,,true,
+GREENTAP-DN25,GREENTAP,PVC,16,25,25,32,Irrigation tap,,,,true,
+TAP-DN25,TAP,PVC,16,25,25,32,Water tap,,,,true,

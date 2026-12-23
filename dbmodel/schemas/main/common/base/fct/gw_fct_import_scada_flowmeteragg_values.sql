@@ -53,8 +53,15 @@ BEGIN
 	EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
                        "data":{"function":"3272", "fid":"'||v_fid||'", "result_id":"'||v_result_id||'", "is_process":true, "is_header":"true"}}$$)';
 
+	-- The CSV dialog can pass the header through as the first row.
+	DELETE FROM temp_csv
+	WHERE cur_user = current_user
+	  AND fid = v_fid
+	  AND csv1 = 'scada_id'
+	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = v_fid);
+
 	-- refactoring data on temp csv
-	FOR v_addfields IN SELECT * FROM temp_csv WHERE cur_user=current_user AND fid = v_fid
+	FOR v_addfields IN SELECT * FROM temp_csv WHERE cur_user=current_user AND fid = v_fid ORDER BY id
 	LOOP
 		-- setting dates
 		v_nextdate := (SELECT csv3 FROM temp_csv WHERE cur_user=current_user AND fid = v_fid AND id = v_addfields.id+1)::date;
@@ -79,14 +86,16 @@ BEGIN
 			FOR n IN i..v_loop_numdays
 			LOOP
 				INSERT INTO temp_data (feature_id, date_value, float_value, int_value, text_value, log_message)
-				VALUES (v_addfields.csv2, v_currentdate + n, ((v_nextvol -v_currentvol)/(v_volume_numdays))::numeric(12,4),
+				VALUES (v_addfields.csv2::integer, v_currentdate + n, ((v_nextvol -v_currentvol)/(v_volume_numdays))::numeric(12,4),
 				v_addfields.csv5::integer, v_addfields.csv6::text, v_addfields.csv1);
 			END LOOP;
 		END IF;
 	END LOOP;
 
 	-- mapping values on table
-	INSERT INTO ext_rtc_scada_x_data SELECT log_message, feature_id, date_value::date, float_value, int_value, text_value  FROM temp_data;
+	INSERT INTO ext_rtc_scada_x_data (scada_id, node_id, value_date, value, value_status, annotation)
+	SELECT log_message, feature_id, date_value::date, float_value, int_value, text_value FROM temp_data
+	ON CONFLICT (scada_id, value_date) DO UPDATE SET value = EXCLUDED.value;
 
 	-- couting
 	SELECT count(*) INTO v_count FROM (SELECT DISTINCT csv1 FROM temp_csv WHERE cur_user=current_user AND fid = v_fid)a;

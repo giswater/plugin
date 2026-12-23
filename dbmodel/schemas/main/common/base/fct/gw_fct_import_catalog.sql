@@ -57,6 +57,14 @@ BEGIN
 
 
 
+	-- The CSV dialog can pass the header through as the first row.
+	DELETE FROM temp_csv
+	WHERE cur_user = current_user
+	  AND fid = v_fid
+	  AND csv1 = 'id'
+	  AND csv2 IN ('arctype_id', 'nodetype_id', 'matcat_id', 'connectype_id', 'gully_type')
+	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = v_fid);
+
 	-- control of rows
 	SELECT count(*) INTO v_count FROM temp_csv WHERE cur_user=current_user AND fid = v_fid;
 
@@ -88,7 +96,7 @@ BEGIN
 			--arc
 			IF v_project_type = 'WS' THEN
 				INSERT INTO cat_material (id, descript, feature_type)
-				SELECT DISTINCT (csv3, csv3), '{ARC}'::text[]
+				SELECT DISTINCT csv3, csv3, '{ARC}'::text[]
 				FROM temp_csv
 				WHERE cur_user = current_user
 				AND fid=v_fid
@@ -111,7 +119,7 @@ BEGIN
 				SELECT csv22, 'u', csv22 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv22 IS NOT NULL  ON CONFLICT (id) DO NOTHING;
 
 				INSERT INTO cat_arc(id, arc_type, matcat_id, pnom, dnom, dint, dext, descript, link, brand_id, model_id, svg, z1, z2, width, area, estimated_depth,
-				bulk, cost_unit, cost, m2bottom_cost, m3protec_cost, active, label, shape, acoeff, connect_cost)
+				thickness, cost_unit, cost, m2bottom_cost, m3protec_cost, active, label, shape, acoeff, connect_cost)
 				SELECT csv1, csv2, csv3, csv4, csv5, csv6::numeric, csv7::numeric, csv8, csv9, csv10, csv11, csv12, csv13::numeric, csv14::numeric, csv15::numeric, csv16::numeric, csv17::numeric,
 	      		csv18::numeric, csv19, csv20, csv21, csv22, csv23::boolean, csv24, csv25, csv26::numeric, csv27
 				FROM temp_csv WHERE cur_user=current_user AND fid=v_fid ON CONFLICT (id) DO NOTHING;
@@ -119,7 +127,7 @@ BEGIN
 			ELSIF v_project_type = 'UD' THEN
 
 				INSERT INTO cat_material (id, descript, feature_type)
-				SELECT DISTINCT (csv2, csv2), '{ARC}'::text[]
+				SELECT DISTINCT csv2, csv2, '{ARC}'::text[]
 				FROM temp_csv
 				WHERE cur_user = current_user
 				AND fid=v_fid
@@ -143,7 +151,7 @@ BEGIN
 
 				INSERT INTO cat_arc(id, matcat_id, shape, geom1, geom2, geom3, geom4, geom5, geom6,
 				geom7, geom8, geom_r, descript, link, brand_id, model_id, svg, z1, z2, width,
-				area, estimated_depth, bulk, cost_unit, cost, m2bottom_cost,
+				area, estimated_depth, thickness, cost_unit, cost, m2bottom_cost,
 				m3protec_cost, active, label, tsect_id, curve_id, arc_type, acoeff, connect_cost)
 				SELECT csv1, csv2, csv3, csv4::numeric, csv5::numeric, csv6::numeric, csv7::numeric, csv8::numeric, csv9::numeric,
 				csv10::numeric, csv11::numeric, csv12, csv13, csv14, csv15, csv16, csv17, csv18::numeric, csv19::numeric, csv20::numeric,
@@ -157,8 +165,11 @@ BEGIN
 			--node
 			IF v_project_type = 'WS' THEN
 				INSERT INTO cat_material (id, descript, feature_type)
-				SELECT csv3, csv3, '{NODE}'::text[] FROM temp_csv
-				WHERE cur_user=current_user AND fid=v_fid AND csv3 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+				SELECT DISTINCT csv3, csv3, '{NODE}'::text[] FROM temp_csv
+				WHERE cur_user=current_user AND fid=v_fid AND csv3 IS NOT NULL
+				ON CONFLICT (id) DO UPDATE SET feature_type = CASE
+					WHEN 'NODE' = ANY(cat_material.feature_type) THEN cat_material.feature_type
+					ELSE array_append(COALESCE(cat_material.feature_type, '{}'::text[]), 'NODE') END;
 
 				INSERT INTO cat_brand(id)
 				SELECT csv11 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv11 IS NOT NULL ON CONFLICT (id) DO NOTHING;
@@ -181,8 +192,11 @@ BEGIN
 
 			ELSIF v_project_type = 'UD' THEN
 				INSERT INTO cat_material (id, descript, feature_type)
-				SELECT csv2, csv2, '{NODE}'::text[] FROM temp_csv
-				WHERE cur_user=current_user AND fid=v_fid AND csv2 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+				SELECT DISTINCT csv2, csv2, '{NODE}'::text[] FROM temp_csv
+				WHERE cur_user=current_user AND fid=v_fid AND csv2 IS NOT NULL
+				ON CONFLICT (id) DO UPDATE SET feature_type = CASE
+					WHEN 'NODE' = ANY(cat_material.feature_type) THEN cat_material.feature_type
+					ELSE array_append(COALESCE(cat_material.feature_type, '{}'::text[]), 'NODE') END;
 
 				INSERT INTO cat_node_shape(id)
 				SELECT csv3 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv3 IS NOT NULL ON CONFLICT (id) DO NOTHING;
@@ -208,16 +222,34 @@ BEGIN
 		ELSIF v_fid=449 THEN
 		--connec
 		IF v_project_type = 'WS' THEN
+			INSERT INTO cat_material (id, descript, feature_type)
+			SELECT DISTINCT csv3, csv3, '{CONNEC}'::text[] FROM temp_csv
+			WHERE cur_user=current_user AND fid=v_fid AND csv3 IS NOT NULL
+			ON CONFLICT (id) DO UPDATE SET feature_type = CASE
+				WHEN 'CONNEC' = ANY(cat_material.feature_type) THEN cat_material.feature_type
+				ELSE array_append(COALESCE(cat_material.feature_type, '{}'::text[]), 'CONNEC') END;
+
+			INSERT INTO cat_brand(id)
+			SELECT csv10 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv10 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+
+			INSERT INTO cat_brand_model(id, catbrand_id)
+			SELECT csv11, csv10 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv11 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+
+			INSERT INTO cat_connec (id, connec_type, matcat_id, pnom, dnom, dint, dext, descript,
+			link, brand_id, model_id, svg, active, label)
+			SELECT csv1, csv2, csv3, csv4, csv5, csv6::numeric, csv7::numeric, csv8,
+			csv9, csv10, csv11, csv12, csv13::boolean, csv14
+			FROM temp_csv WHERE cur_user=current_user AND fid=v_fid ON CONFLICT (id) DO NOTHING;
 
 		ELSIF v_project_type = 'UD' THEN
 
 			INSERT INTO cat_material (id, descript, feature_type)
-			SELECT DISTINCT (csv2, csv2), '{ARC}'::text[]
+			SELECT DISTINCT csv2, csv2, '{CONNEC}'::text[]
 			FROM temp_csv
 			WHERE cur_user = current_user
 			AND fid=v_fid
 			AND csv2 IS NOT NULL
-			ON CONFLICT (id) DO UPDATE SET feature_type = array_append(cat_material.feature_type, 'ARC');
+			ON CONFLICT (id) DO UPDATE SET feature_type = array_append(cat_material.feature_type, 'CONNEC');
 
 			INSERT INTO cat_brand(id)
 			SELECT csv11 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv11 IS NOT NULL ON CONFLICT (id) DO NOTHING;
@@ -235,23 +267,21 @@ BEGIN
 		ELSIF v_fid=451 THEN
 			--gully
 			INSERT INTO cat_material (id, descript, feature_type)
-			SELECT DISTINCT (csv2, csv2), '{GULLY}'::text[]
+			SELECT DISTINCT csv3, csv3, '{GULLY}'::text[]
 			FROM temp_csv
 			WHERE cur_user = current_user
 			AND fid=v_fid
-			AND csv2 IS NOT NULL
+			AND csv3 IS NOT NULL
 			ON CONFLICT (id) DO UPDATE SET feature_type = array_append(cat_material.feature_type, 'GULLY');
 
 			INSERT INTO cat_brand(id)
-			SELECT csv14 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv14 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+			SELECT csv10 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv10 IS NOT NULL ON CONFLICT (id) DO NOTHING;
 
 			INSERT INTO cat_brand_model(id, catbrand_id)
-			SELECT csv15, csv14 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv15 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+			SELECT csv11, csv10 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv11 IS NOT NULL ON CONFLICT (id) DO NOTHING;
 
-			INSERT INTO cat_gully(id, matcat_id, length, width, total_area, effective_area, n_barr_l,
-      		n_barr_w, n_barr_diag, a_param, b_param, descript, link, brand_id, model_id, svg, active, label, gully_type)
-			SELECT csv1, csv2, csv3::numeric, csv4::numeric, csv5::numeric, csv6::numeric, csv7::numeric,
-			csv8::numeric, csv9::numeric, csv10::numeric, csv11::numeric, csv12, csv13, csv14, csv15, csv16, csv17::boolean, csv18, csv19
+			INSERT INTO cat_gully(id, gully_type, matcat_id, length, width, ymax, efficiency, descript, link, brand_id, model_id, svg, label, active)
+			SELECT csv1, csv2, csv3, csv4::numeric, csv5::numeric, csv6::numeric, csv7::numeric, csv8, csv9, csv10, csv11, csv12, csv13, csv14::boolean
 			FROM temp_csv WHERE cur_user=current_user AND fid=v_fid ON CONFLICT (id) DO NOTHING;
 		END IF;
 
@@ -272,8 +302,7 @@ BEGIN
 	IF v_audit_result is null THEN
         v_status = 'Accepted';
         v_level = 3;
-		EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
-                       "data":{"message":"3700", "function":"3150", "is_process":true}}$$)::JSON->>''text''' INTO v_message;
+		SELECT error_message INTO v_message FROM sys_message WHERE id = 3700;
 
     ELSE
 

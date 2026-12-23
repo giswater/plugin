@@ -50,13 +50,20 @@ BEGIN
 	EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
                        "data":{"function":"3168", "fid":"'||v_fid||'", "v_result_id":"'||v_result_id||'", "is_process":true, "is_header":"true"}}$$)';
 
+	-- The CSV dialog can pass the header through as the first row.
+	DELETE FROM temp_csv
+	WHERE cur_user = current_user
+	  AND fid = v_fid
+	  AND csv1 = 'hydrometer_id'
+	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = v_fid);
 
  	-- starting process
 	FOR v_addfields IN SELECT * FROM temp_csv WHERE cur_user=current_user AND fid = v_fid
 	LOOP
 		i = i+1;
 		INSERT INTO v_hydrometer_period (hydrometer_id, cat_period_id, billed_volume, value_date, value_type, value_status, value_state) VALUES
-		(v_addfields.csv1::integer, v_addfields.csv2, v_addfields.csv3::float, v_addfields.csv4::timestamp, v_addfields.csv5::integer, v_addfields.csv6::integer, v_addfields.csv7::integer);
+		(v_addfields.csv1::integer, v_addfields.csv2, v_addfields.csv3::float, v_addfields.csv4::timestamp, NULLIF(v_addfields.csv5, '')::integer, NULLIF(v_addfields.csv6, '')::integer, NULLIF(v_addfields.csv7, '')::integer)
+		ON CONFLICT (hydrometer_id, cat_period_id) DO UPDATE SET billed_volume = EXCLUDED.billed_volume, value_date = EXCLUDED.value_date;
 	END LOOP;
 
 	-- manage log (fid: v_fid)

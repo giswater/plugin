@@ -54,7 +54,13 @@ BEGIN
 	INSERT INTO audit_check_data (fid, result_id, error_message) VALUES (v_fid, v_result_id, concat('IMPORT VALVE STATUS'));
 	INSERT INTO audit_check_data (fid, result_id, error_message) VALUES (v_fid, v_result_id, concat('------------------------------'));
 
-	
+	-- The CSV dialog can pass the header through as the first row.
+	DELETE FROM temp_csv
+	WHERE cur_user = current_user
+	  AND fid = v_fid
+	  AND csv1 = 'dscenario_name'
+	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = v_fid);
+
 	-- control of rows
 	SELECT count(*) INTO v_count FROM temp_csv WHERE cur_user=current_user AND fid = v_fid;
 
@@ -75,7 +81,7 @@ BEGIN
 
 		INSERT INTO inp_dscenario_shortpipe(
 		dscenario_id, node_id, status)
-		SELECT v_dscenario_id, csv2, csv3 FROM temp_csv WHERE cur_user=current_user AND fid = v_fid ON CONFLICT (node_id, dscenario_id) DO UPDATE SET 
+		SELECT v_dscenario_id, csv2::integer, csv3 FROM temp_csv WHERE cur_user=current_user AND fid = v_fid ON CONFLICT (node_id, dscenario_id) DO UPDATE SET 
 		status = EXCLUDED.status;
 
 		-- manage log (fid: v_fid)
