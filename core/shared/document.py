@@ -97,6 +97,14 @@ class GwDocument(QObject):
         if feature is not None:
             layer = self.rel_layers[feature_type][0]
             layer.selectByIds([feature.id()])
+            # Lock the relation to the feature that opened this dialog (e.g. an element's
+            # Documents tab), so a brand-new document gets linked automatically on first
+            # save, without requiring the user to open the (initially disabled) Relations
+            # tab -- mirrors GwVisit._ensure_locked_feature_relation.
+            if feature_type in self.rel_list_ids:
+                locked_id = feature[feature_type + "_id"]
+                if locked_id is not None:
+                    self.rel_list_ids[feature_type] = [locked_id]
 
         # Set icons
         tools_gw.add_icon(self.dlg_add_doc.btn_add_geom, "133")

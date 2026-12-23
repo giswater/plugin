@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Document created from an element's relations tab is now linked to it automatically
+  on save, instead of requiring an extra step on a tab that starts disabled (giswater/plugin#1014)
+
 ### Added
 
 - Replace feature works on links. The old link becomes obsolete and the new one keeps its geometry, ends, mapzones and common addfields; the connec or gully stays connected and open psectors point to the new link.
