@@ -2770,12 +2770,30 @@ class GwInfo(QObject):
             filter_fields = f'"{self.field_id}":{{"value":"{self.feature_id}","filterSign":"="}}'
             self._init_tab(self.complet_result, filter_fields)
             if grb_dscenario is not None:
-                grb_dscenario.setCollapsed(True)
                 # setCollapsed() hides children only while the group is visible.
                 # currentChanged can run before the Elements page is shown.
-                QTimer.singleShot(
-                    0, lambda grb=grb_dscenario: None if isdeleted(grb) or not grb.isCollapsed()
-                    else grb.setCollapsed(True))
+                # Buttons created during the fill can also be shown again on the next event pass,
+                # and QGIS skips children that are already hidden.
+                collapsed_once = False
+
+                def _collapse_dscenario(attempt=0):
+                    nonlocal collapsed_once
+                    if isdeleted(grb_dscenario):
+                        return
+                    if not grb_dscenario.isVisible():
+                        if attempt < 40:
+                            QTimer.singleShot(25, partial(_collapse_dscenario, attempt + 1))
+                        return
+                    grb_dscenario.setCollapsed(True)
+                    if not collapsed_once:
+                        collapsed_once = True
+                        QTimer.singleShot(0, partial(_collapse_dscenario, attempt + 1))
+
+                if grb_dscenario.isVisible():
+                    _collapse_dscenario()
+                else:
+                    grb_dscenario.setCollapsed(True)
+                    QTimer.singleShot(0, _collapse_dscenario)
             self.tab_element_loaded = True
         # Tab 'EPA'
         elif self.tab_main.widget(index_tab).objectName() == 'tab_epa' and not self.tab_epa_loaded:
