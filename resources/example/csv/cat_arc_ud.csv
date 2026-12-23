@@ -1,4 +1,4 @@
-id,matcat_id,shape,geom1,geom2,geom3,geom4,geom5,geom6,geom7,geom8,geom_r,descript,link,brand,model,svg,z1,z2,width,area,estimated_depth,bulk,cost_unit,cost,m2bottom_cost,m3protec_cost,active,label,tsect_id,curve_id,arc_type,acoeff,connect_cost
+id,matcat_id,shape,geom1,geom2,geom3,geom4,geom5,geom6,geom7,geom8,geom_r,descript,link,brand,model,svg,z1,z2,width,area,estimated_depth,thickness,cost_unit,cost,m2bottom_cost,m3protec_cost,active,label,tsect_id,curve_id,arc_type,acoeff,connect_cost
 SIPHON-CC100,,CIRCULAR,1.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,,Conduit,,,,,0.10,0.10,1.30,0.7854,2.20,0.15,m,A_CON_DN100,S_REP,S_NULL,true,,,,SIPHON,,N_CONNECTION
 WACCEL-CC020,,CIRCULAR,0.2000,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,,Conduit,,,,,0.10,0.10,0.26,0.0314,1.40,0.03,m,A_PVC_DN20,S_REP,S_NULL,true,,,,WACCEL,,N_CONNECTION
 WEIR_60,,VIRTUAL,0.6000,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,,Weir,,,,,0.10,0.10,0.78,0.2827,1.80,0.09,m,A_WEIR_60,S_REP,S_NULL,true,,,,VARC,,N_CONNECTION

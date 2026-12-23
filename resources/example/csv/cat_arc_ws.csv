@@ -1,4 +1,4 @@
-id,arctype_id,matcat_id,pnom,dnom,dint,dext,descript,link,brand,model,svg,z1,z2,width,area,estimated_depth,bulk,cost_unit,cost,m2bottom_cost,m3protec_cost,active,label,shape,acoeff,connect_cost
+id,arctype_id,matcat_id,pnom,dnom,dint,dext,descript,link,brand,model,svg,z1,z2,width,area,estimated_depth,thickness,cost_unit,cost,m2bottom_cost,m3protec_cost,active,label,shape,acoeff,connect_cost
 PVC63-PN10,PIPE,PVC,"10","63",56.70000,63.00000,PVC pipe,c:\\users\users\catalog.pdf,,,pvc63_pn10.svg,0.10,0.10,0.06,0.0031,0.86,3.15,m,A_PVC63_PN10,S_REP,S_NULL,true,,CIRCULAR,,N_WATER-CONNECT
 PVC110-PN16,PIPE,PVC,"16","110",99.00000,110.00000,PVC pipe,c:\\users\users\catalog.pdf,,,pvc110_pn16.svg,0.10,0.10,0.11,0.0095,0.91,5.50,m,A_PVC110_PN16,S_REP,S_NULL,true,,CIRCULAR,,N_WATER-CONNECT
 PVC200-PN16,PIPE,PVC,"16","200",180.00000,200.00000,PVC pipe,c:\\users\users\catalog.pdf,,,pvc200_pn16.svg,0.10,0.10,0.20,0.0314,1.00,10.00,m,A_PVC200_PN16,S_REP,S_NULL,true,,CIRCULAR,,N_WATER-CONNECT

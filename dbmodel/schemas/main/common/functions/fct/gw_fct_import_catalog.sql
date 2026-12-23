@@ -62,7 +62,7 @@ BEGIN
 	WHERE cur_user = current_user
 	  AND fid = v_fid
 	  AND csv1 = 'id'
-	  AND csv2 IN ('arctype_id', 'nodetype_id', 'matcat_id')
+	  AND csv2 IN ('arctype_id', 'nodetype_id', 'matcat_id', 'connectype_id')
 	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = v_fid);
 
 	-- control of rows
@@ -216,6 +216,21 @@ BEGIN
 		ELSIF v_fid=449 THEN
 		--connec
 		IF v_project_type = 'WS' THEN
+			INSERT INTO cat_material (id, descript, feature_type)
+			SELECT csv3, csv3, '{CONNEC}'::text[] FROM temp_csv
+			WHERE cur_user=current_user AND fid=v_fid AND csv3 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+
+			INSERT INTO cat_brand(id)
+			SELECT csv10 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv10 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+
+			INSERT INTO cat_brand_model(id, catbrand_id)
+			SELECT csv11, csv10 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv11 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+
+			INSERT INTO cat_connec (id, connec_type, matcat_id, pnom, dnom, dint, dext, descript,
+			link, brand_id, model_id, svg, active, label)
+			SELECT csv1, csv2, csv3, csv4, csv5, csv6::numeric, csv7::numeric, csv8,
+			csv9, csv10, csv11, csv12, csv13::boolean, csv14
+			FROM temp_csv WHERE cur_user=current_user AND fid=v_fid ON CONFLICT (id) DO NOTHING;
 
 		ELSIF v_project_type = 'UD' THEN
 
@@ -281,7 +296,6 @@ BEGIN
         v_status = 'Accepted';
         v_level = 3;
 		SELECT error_message INTO v_message FROM sys_message WHERE id = 3700;
-		v_message := COALESCE(v_message, 'Process done successfully.');
 
     ELSE
 

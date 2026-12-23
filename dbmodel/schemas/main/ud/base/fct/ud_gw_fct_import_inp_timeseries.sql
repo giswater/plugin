@@ -54,7 +54,7 @@ BEGIN
 	INSERT INTO audit_check_data (fid, result_id, criticity, error_message) VALUES (v_fid, v_result_id, 4, concat('Checking exisiting curve id on table inp_timeseries -> Done'));
 
 	-- reset sequence
-	PERFORM setval('SCHEMA_NAME.inp_timeseries_value_id_seq', (SELECT max(id) FROM inp_timeseries_value), true);
+	PERFORM setval('SCHEMA_NAME.inp_timeseries_value_id_seq', COALESCE((SELECT max(id) FROM inp_timeseries_value), 1), (SELECT max(id) IS NOT NULL FROM inp_timeseries_value));
 
   	-- starting process
  	FOR rec_csv IN SELECT * FROM temp_csv WHERE cur_user = CURRENT_USER AND fid = v_fid ORDER BY id
