@@ -34,7 +34,7 @@ SELECT col_type_is('v_plan_psector_connec', 'connec_id', 'int4', 'Column connec_
 SELECT col_type_is('v_plan_psector_connec', 'psector_id', 'int4', 'Column psector_id should be int4');
 SELECT col_type_is('v_plan_psector_connec', 'code', 'text', 'Column code should be text');
 SELECT col_type_is('v_plan_psector_connec', 'conneccat_id', 'varchar(30)', 'Column conneccat_id should be varchar(30)');
-SELECT col_type_is('v_plan_psector_connec', 'connec_type', 'varchar(18)', 'Column connec_type should be varchar(18)');
+SELECT col_type_is('v_plan_psector_connec', 'connec_type', 'varchar(30)', 'Column connec_type should be varchar(30)');
 SELECT col_type_is('v_plan_psector_connec', 'feature_class', 'varchar(30)', 'Column feature_class should be varchar(30)');
 SELECT col_type_is('v_plan_psector_connec', 'original_state', 'int2', 'Column original_state should be int2');
 SELECT col_type_is('v_plan_psector_connec', 'original_state_type', 'int2', 'Column original_state_type should be int2');

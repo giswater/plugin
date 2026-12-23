@@ -28,7 +28,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('v_rpt_comp_timestep_critelem', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('v_rpt_comp_timestep_critelem', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('v_rpt_comp_timestep_critelem', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('v_rpt_comp_timestep_critelem', 'text', 'varchar(255)', 'Column text should be varchar(255)');
 
 SELECT * FROM finish();

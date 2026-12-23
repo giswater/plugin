@@ -33,8 +33,8 @@ SELECT columns_are(
 SELECT col_type_is('v_rpt_comp_node_hourly', 'node_id', 'varchar(16)', 'Column node_id should be varchar(16)');
 SELECT col_type_is('v_rpt_comp_node_hourly', 'sector_id', 'int4', 'Column sector_id should be int4');
 SELECT col_type_is('v_rpt_comp_node_hourly', 'top_elev', 'numeric', 'Column top_elev should be numeric');
-SELECT col_type_is('v_rpt_comp_node_hourly', 'result_id_main', 'varchar(30)', 'Column result_id_main should be varchar(30)');
-SELECT col_type_is('v_rpt_comp_node_hourly', 'result_id_compare', 'varchar(30)', 'Column result_id_compare should be varchar(30)');
+SELECT col_type_is('v_rpt_comp_node_hourly', 'result_id_main', 'varchar(50)', 'Column result_id_main should be varchar(50)');
+SELECT col_type_is('v_rpt_comp_node_hourly', 'result_id_compare', 'varchar(50)', 'Column result_id_compare should be varchar(50)');
 SELECT col_type_is('v_rpt_comp_node_hourly', 'time_main', 'varchar(100)', 'Column time_main should be varchar(100)');
 SELECT col_type_is('v_rpt_comp_node_hourly', 'time_compare', 'varchar(100)', 'Column time_compare should be varchar(100)');
 SELECT col_type_is('v_rpt_comp_node_hourly', 'demand_main', 'numeric', 'Column demand_main should be numeric');

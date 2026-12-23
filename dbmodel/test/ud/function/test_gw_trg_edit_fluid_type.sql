@@ -31,24 +31,36 @@ UPDATE config_param_system SET value = 'TRUE' WHERE parameter = 'edit_connect_au
 
 -- down: connec edited by the user. up: connec whose link exits to down (upstream).
 -- other: connec on a different arc, must stay untouched by the arc push.
+-- LATERAL + LIMIT 1 per role: a plain join builds every connec x connec x connec combination.
 CREATE TEMP TABLE _t_fluid AS
 SELECT d.connec_id AS down_id,
        d.arc_id,
        dl.link_id AS down_link_id,
        u.connec_id AS up_id,
-       ul.link_id AS up_link_id,
+       u.link_id AS up_link_id,
        o.connec_id AS other_id,
        o.fluid_type AS other_fluid
 FROM connec d
 JOIN link dl ON dl.feature_id = d.connec_id AND dl.feature_type = 'CONNEC' AND dl.state = 1 AND dl.exit_type = 'ARC'
-JOIN connec u ON u.connec_id <> d.connec_id AND u.state = 1 AND u.arc_id IS DISTINCT FROM d.arc_id
-JOIN link ul ON ul.feature_id = u.connec_id AND ul.feature_type = 'CONNEC' AND ul.state = 1
-JOIN connec o ON o.connec_id <> d.connec_id AND o.connec_id <> u.connec_id AND o.state = 1
-    AND o.arc_id IS DISTINCT FROM d.arc_id
+CROSS JOIN LATERAL (
+    SELECT c.connec_id, ul.link_id
+    FROM connec c
+    JOIN link ul ON ul.feature_id = c.connec_id AND ul.feature_type = 'CONNEC' AND ul.state = 1
+    WHERE c.connec_id <> d.connec_id AND c.state = 1 AND c.arc_id IS DISTINCT FROM d.arc_id
+    ORDER BY c.connec_id
+    LIMIT 1
+) u
+CROSS JOIN LATERAL (
+    SELECT c.connec_id, c.fluid_type
+    FROM connec c
+    WHERE c.connec_id NOT IN (d.connec_id, u.connec_id) AND c.state = 1 AND c.arc_id IS DISTINCT FROM d.arc_id
+    ORDER BY c.connec_id
+    LIMIT 1
+) o
 WHERE d.state = 1 AND d.arc_id IS NOT NULL
   AND EXISTS (SELECT 1 FROM ve_connec vc WHERE vc.connec_id = d.connec_id)
   AND EXISTS (SELECT 1 FROM ve_arc va WHERE va.arc_id = d.arc_id)
-ORDER BY d.connec_id, u.connec_id, o.connec_id
+ORDER BY d.connec_id
 LIMIT 1;
 
 SELECT is((SELECT count(*)::integer FROM _t_fluid), 1, 'fixture: operative connec, upstream connec and other arc');

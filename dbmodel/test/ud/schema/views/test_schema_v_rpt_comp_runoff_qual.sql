@@ -29,7 +29,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('v_rpt_comp_runoff_qual', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('v_rpt_comp_runoff_qual', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('v_rpt_comp_runoff_qual', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('v_rpt_comp_runoff_qual', 'poll_id', 'varchar(16)', 'Column poll_id should be varchar(16)');
 SELECT col_type_is('v_rpt_comp_runoff_qual', 'init_buil', 'numeric(12,4)', 'Column init_buil should be numeric(12,4)');
 SELECT col_type_is('v_rpt_comp_runoff_qual', 'surf_buil', 'numeric(12,4)', 'Column surf_buil should be numeric(12,4)');

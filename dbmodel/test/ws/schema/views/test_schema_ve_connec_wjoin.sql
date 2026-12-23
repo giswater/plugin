@@ -55,7 +55,7 @@ SELECT col_type_is('ve_connec_wjoin', 'code', 'text', 'Column code should be tex
 SELECT col_type_is('ve_connec_wjoin', 'sys_code', 'text', 'Column sys_code should be text');
 SELECT col_type_is('ve_connec_wjoin', 'top_elev', 'numeric(12,4)', 'Column top_elev should be numeric(12,4)');
 SELECT col_type_is('ve_connec_wjoin', 'depth', 'numeric(12,4)', 'Column depth should be numeric(12,4)');
-SELECT col_type_is('ve_connec_wjoin', 'connec_type', 'varchar(18)', 'Column connec_type should be varchar(18)');
+SELECT col_type_is('ve_connec_wjoin', 'connec_type', 'varchar(30)', 'Column connec_type should be varchar(30)');
 SELECT col_type_is('ve_connec_wjoin', 'sys_type', 'varchar(30)', 'Column sys_type should be varchar(30)');
 SELECT col_type_is('ve_connec_wjoin', 'conneccat_id', 'varchar(30)', 'Column conneccat_id should be varchar(30)');
 SELECT col_type_is('ve_connec_wjoin', 'cat_matcat_id', 'varchar(16)', 'Column cat_matcat_id should be varchar(16)');
@@ -91,7 +91,7 @@ SELECT col_type_is('ve_connec_wjoin', 'crmzone_id', 'int4', 'Column crmzone_id s
 SELECT col_type_is('ve_connec_wjoin', 'macrocrmzone_id', 'int4', 'Column macrocrmzone_id should be int4');
 SELECT col_type_is('ve_connec_wjoin', 'crmzone_name', 'varchar(100)', 'Column crmzone_name should be varchar(100)');
 SELECT col_type_is('ve_connec_wjoin', 'minsector_id', 'int4', 'Column minsector_id should be int4');
-SELECT col_type_is('ve_connec_wjoin', 'soilcat_id', 'varchar(16)', 'Column soilcat_id should be varchar(16)');
+SELECT col_type_is('ve_connec_wjoin', 'soilcat_id', 'varchar(30)', 'Column soilcat_id should be varchar(30)');
 SELECT col_type_is('ve_connec_wjoin', 'function_type', 'varchar(50)', 'Column function_type should be varchar(50)');
 SELECT col_type_is('ve_connec_wjoin', 'category_type', 'varchar(50)', 'Column category_type should be varchar(50)');
 SELECT col_type_is('ve_connec_wjoin', 'location_type', 'varchar(50)', 'Column location_type should be varchar(50)');

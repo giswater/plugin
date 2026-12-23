@@ -30,7 +30,7 @@ SELECT columns_are(
 -- Check column types
 SELECT col_type_is('v_rpt_arc_timestep', 'id', 'int8', 'Column id should be int8');
 SELECT col_type_is('v_rpt_arc_timestep', 'arc_id', 'varchar(16)', 'Column arc_id should be varchar(16)');
-SELECT col_type_is('v_rpt_arc_timestep', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('v_rpt_arc_timestep', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('v_rpt_arc_timestep', 'flow', 'float8', 'Column flow should be float8');
 SELECT col_type_is('v_rpt_arc_timestep', 'velocity', 'float8', 'Column velocity should be float8');
 SELECT col_type_is('v_rpt_arc_timestep', 'fullpercent', 'float8', 'Column fullpercent should be float8');

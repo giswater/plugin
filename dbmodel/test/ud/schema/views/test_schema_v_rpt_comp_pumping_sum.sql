@@ -36,8 +36,8 @@ SELECT col_type_is('v_rpt_comp_pumping_sum', 'arc_id', 'varchar(50)', 'Column ar
 SELECT col_type_is('v_rpt_comp_pumping_sum', 'sector_id', 'int4', 'Column sector_id should be int4');
 SELECT col_type_is('v_rpt_comp_pumping_sum', 'arc_type', 'varchar(30)', 'Column arc_type should be varchar(30)');
 SELECT col_type_is('v_rpt_comp_pumping_sum', 'arccat_id', 'varchar(30)', 'Column arccat_id should be varchar(30)');
-SELECT col_type_is('v_rpt_comp_pumping_sum', 'result_id_main', 'varchar(30)', 'Column result_id_main should be varchar(30)');
-SELECT col_type_is('v_rpt_comp_pumping_sum', 'result_id_compare', 'varchar(30)', 'Column result_id_compare should be varchar(30)');
+SELECT col_type_is('v_rpt_comp_pumping_sum', 'result_id_main', 'varchar(50)', 'Column result_id_main should be varchar(50)');
+SELECT col_type_is('v_rpt_comp_pumping_sum', 'result_id_compare', 'varchar(50)', 'Column result_id_compare should be varchar(50)');
 SELECT col_type_is('v_rpt_comp_pumping_sum', 'percent_main', 'numeric(12,4)', 'Column percent_main should be numeric(12,4)');
 SELECT col_type_is('v_rpt_comp_pumping_sum', 'percent_compare', 'numeric(12,4)', 'Column percent_compare should be numeric(12,4)');
 SELECT col_type_is('v_rpt_comp_pumping_sum', 'percent_diff', 'numeric', 'Column percent_diff should be numeric');

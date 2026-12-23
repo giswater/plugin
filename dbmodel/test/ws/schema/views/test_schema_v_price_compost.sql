@@ -27,7 +27,7 @@ SELECT columns_are(
 );
 
 -- Check column types
-SELECT col_type_is('v_price_compost', 'id', 'varchar(16)', 'Column id should be varchar(16)');
+SELECT col_type_is('v_price_compost', 'id', 'varchar(30)', 'Column id should be varchar(30)');
 SELECT col_type_is('v_price_compost', 'unit', 'varchar(5)', 'Column unit should be varchar(5)');
 SELECT col_type_is('v_price_compost', 'descript', 'varchar(100)', 'Column descript should be varchar(100)');
 SELECT col_type_is('v_price_compost', 'price', 'numeric(14,2)', 'Column price should be numeric(14,2)');

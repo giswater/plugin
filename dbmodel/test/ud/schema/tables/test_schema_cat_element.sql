@@ -35,9 +35,9 @@ SELECT col_type_is('cat_element', 'matcat_id', 'varchar(30)', 'Column matcat_id 
 SELECT col_type_is('cat_element', 'geometry', 'varchar(30)', 'Column geometry should be varchar(30)');
 SELECT col_type_is('cat_element', 'descript', 'varchar(512)', 'Column descript should be varchar(512)');
 SELECT col_type_is('cat_element', 'link', 'varchar(512)', 'Column link should be varchar(512)');
-SELECT col_type_is('cat_element', 'brand', 'varchar(30)', 'Column brand should be varchar(30)');
+SELECT col_type_is('cat_element', 'brand', 'varchar(50)', 'Column brand should be varchar(50)');
 SELECT col_type_is('cat_element', 'type', 'varchar(30)', 'Column type should be varchar(30)');
-SELECT col_type_is('cat_element', 'model', 'varchar(30)', 'Column model should be varchar(30)');
+SELECT col_type_is('cat_element', 'model', 'varchar(50)', 'Column model should be varchar(50)');
 SELECT col_type_is('cat_element', 'svg', 'varchar(50)', 'Column svg should be varchar(50)');
 SELECT col_type_is('cat_element', 'active', 'bool', 'Column active should be bool');
 SELECT col_type_is('cat_element', 'geom1', 'numeric(12,3)', 'Column geom1 should be numeric(12,3)');

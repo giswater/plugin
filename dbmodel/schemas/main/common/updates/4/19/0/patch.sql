@@ -146,3 +146,484 @@ INSERT INTO config_form_tableview (location_type, project_type, objectname, colu
 	('review_manager', 'utils', 'v_ui_feature_edit_request', 'date_from', 14, false, 'From'),
 	('review_manager', 'utils', 'v_ui_feature_edit_request', 'date_to', 15, false, 'To')
 ON CONFLICT (objectname, columnname) DO NOTHING;
+
+-- Node link messages are used by ws and ud (gw_fct_linktonetwork forceNode).
+UPDATE sys_message SET project_type = 'utils' WHERE id IN (4682, 4684) AND project_type = 'ud';
+
+-- state_id = COALESCE(pp.state, feature.state) is opaque to eqsel (default 0.005).
+-- Keep the feature state column bare so the planner uses its statistics. Same rows. (#1008)
+
+CREATE OR REPLACE VIEW vf_node AS
+SELECT
+  n.node_id,
+  pp.state AS p_state
+FROM
+  node n
+  LEFT JOIN LATERAL (
+    SELECT
+      x.state
+    FROM
+      (
+        SELECT
+          1
+        WHERE
+          (
+            EXISTS (
+              SELECT
+                1
+              FROM
+                selector_psector sp
+              WHERE
+                sp.cur_user = CURRENT_USER
+            )
+          )
+      ) gate
+      CROSS JOIN LATERAL (
+        SELECT
+          pp_1.state
+        FROM
+          plan_psector_x_node pp_1
+        WHERE
+          pp_1.node_id = n.node_id
+          AND (
+            pp_1.psector_id IN (
+              SELECT
+                sp.psector_id
+              FROM
+                selector_psector sp
+              WHERE
+                sp.cur_user = CURRENT_USER
+            )
+          )
+        ORDER BY
+          pp_1.psector_id DESC
+        LIMIT
+          1
+      ) x
+  ) pp ON TRUE
+WHERE
+  (
+    (
+      pp.state IS NULL
+      AND EXISTS (
+        SELECT
+          1
+        FROM
+          selector_state ss
+        WHERE
+          ss.cur_user = CURRENT_USER
+          AND ss.state_id = n.state
+      )
+    )
+    OR (
+      pp.state IS NOT NULL
+      AND EXISTS (
+        SELECT
+          1
+        FROM
+          selector_state ss
+        WHERE
+          ss.cur_user = CURRENT_USER
+          AND ss.state_id = pp.state
+      )
+    )
+  )
+  AND (
+    (
+      n.sector_id IN (
+        SELECT
+          ssec.sector_id
+        FROM
+          selector_sector ssec
+        WHERE
+          ssec.cur_user = CURRENT_USER
+      )
+    )
+    OR (
+      EXISTS (
+        SELECT
+          1
+        FROM
+          node_x_sector_visibility sv
+          JOIN selector_sector ssec ON ssec.sector_id = sv.sector_id
+          AND ssec.cur_user = CURRENT_USER
+        WHERE
+          sv.node_id = n.node_id
+      )
+    )
+    OR pp.state IS NOT NULL
+  )
+  AND (
+    (
+      n.muni_id IN (
+        SELECT
+          sm.muni_id
+        FROM
+          selector_municipality sm
+        WHERE
+          sm.cur_user = CURRENT_USER
+      )
+    )
+    OR (
+      EXISTS (
+        SELECT
+          1
+        FROM
+          node_x_municipality_visibility mv
+          JOIN selector_municipality sm ON sm.muni_id = mv.muni_id
+          AND sm.cur_user = CURRENT_USER
+        WHERE
+          mv.node_id = n.node_id
+      )
+    )
+  )
+  AND (
+    EXISTS (
+      SELECT
+        1
+      FROM
+        selector_expl se
+      WHERE
+        se.cur_user = CURRENT_USER
+        AND (
+          se.expl_id = n.expl_id
+          OR (se.expl_id = ANY (n.expl_visibility))
+        )
+    )
+  );
+
+CREATE OR REPLACE VIEW vf_arc AS
+SELECT
+  a.arc_id,
+  pp.state AS p_state
+FROM
+  arc a
+  LEFT JOIN LATERAL (
+    SELECT
+      x.state
+    FROM
+      (
+        SELECT
+          1
+        WHERE
+          (
+            EXISTS (
+              SELECT
+                1
+              FROM
+                selector_psector sp
+              WHERE
+                sp.cur_user = CURRENT_USER
+            )
+          )
+      ) gate
+      CROSS JOIN LATERAL (
+        SELECT
+          pp_1.state
+        FROM
+          plan_psector_x_arc pp_1
+        WHERE
+          pp_1.arc_id = a.arc_id
+          AND (
+            pp_1.psector_id IN (
+              SELECT
+                sp.psector_id
+              FROM
+                selector_psector sp
+              WHERE
+                sp.cur_user = CURRENT_USER
+            )
+          )
+        ORDER BY
+          pp_1.psector_id DESC
+        LIMIT
+          1
+      ) x
+  ) pp ON TRUE
+WHERE
+  (
+    (
+      pp.state IS NULL
+      AND EXISTS (
+        SELECT
+          1
+        FROM
+          selector_state ss
+        WHERE
+          ss.cur_user = CURRENT_USER
+          AND ss.state_id = a.state
+      )
+    )
+    OR (
+      pp.state IS NOT NULL
+      AND EXISTS (
+        SELECT
+          1
+        FROM
+          selector_state ss
+        WHERE
+          ss.cur_user = CURRENT_USER
+          AND ss.state_id = pp.state
+      )
+    )
+  )
+  AND (
+    (
+      a.sector_id IN (
+        SELECT
+          ssec.sector_id
+        FROM
+          selector_sector ssec
+        WHERE
+          ssec.cur_user = CURRENT_USER
+      )
+    )
+    OR pp.state IS NOT NULL
+  )
+  AND (
+    a.muni_id IN (
+      SELECT
+        sm.muni_id
+      FROM
+        selector_municipality sm
+      WHERE
+        sm.cur_user = CURRENT_USER
+    )
+  )
+  AND (
+    EXISTS (
+      SELECT
+        1
+      FROM
+        selector_expl se
+      WHERE
+        se.cur_user = CURRENT_USER
+        AND (
+          se.expl_id = a.expl_id
+          OR (se.expl_id = ANY (a.expl_visibility))
+        )
+    )
+  );
+
+CREATE OR REPLACE VIEW vf_element AS
+SELECT
+  e.element_id,
+  pp.state AS p_state
+FROM
+  element e
+  LEFT JOIN man_frelem mf ON e.element_id = mf.element_id
+  LEFT JOIN LATERAL (
+    SELECT
+      pp_1.state
+    FROM
+      plan_psector_x_node pp_1
+    WHERE
+      pp_1.node_id = mf.node_id
+      AND (
+        pp_1.psector_id IN (
+          SELECT
+            sp.psector_id
+          FROM
+            selector_psector sp
+          WHERE
+            sp.cur_user = CURRENT_USER
+        )
+      )
+    ORDER BY
+      pp_1.psector_id DESC
+    LIMIT
+      1
+  ) pp ON TRUE
+WHERE
+  (
+    (
+      pp.state IS NULL
+      AND EXISTS (
+        SELECT
+          1
+        FROM
+          selector_state ss
+        WHERE
+          ss.cur_user = CURRENT_USER
+          AND ss.state_id = e.state
+      )
+    )
+    OR (
+      pp.state IS NOT NULL
+      AND EXISTS (
+        SELECT
+          1
+        FROM
+          selector_state ss
+        WHERE
+          ss.cur_user = CURRENT_USER
+          AND ss.state_id = pp.state
+      )
+    )
+  )
+  AND (
+    (
+      e.sector_id IN (
+        SELECT
+          ssec.sector_id
+        FROM
+          selector_sector ssec
+        WHERE
+          ssec.cur_user = CURRENT_USER
+      )
+    )
+    OR (
+      EXISTS (
+        SELECT
+          1
+        FROM
+          element_x_sector_visibility sv
+          JOIN selector_sector ssec ON ssec.sector_id = sv.sector_id
+          AND ssec.cur_user = CURRENT_USER
+        WHERE
+          sv.element_id = e.element_id
+      )
+    )
+    OR pp.state IS NOT NULL
+  )
+  AND (
+    (
+      e.muni_id IN (
+        SELECT
+          sm.muni_id
+        FROM
+          selector_municipality sm
+        WHERE
+          sm.cur_user = CURRENT_USER
+      )
+    )
+    OR (
+      EXISTS (
+        SELECT
+          1
+        FROM
+          element_x_municipality_visibility mv
+          JOIN selector_municipality sm ON sm.muni_id = mv.muni_id
+          AND sm.cur_user = CURRENT_USER
+        WHERE
+          mv.element_id = e.element_id
+      )
+    )
+  )
+  AND (
+    EXISTS (
+      SELECT
+        1
+      FROM
+        selector_expl se
+      WHERE
+        se.cur_user = CURRENT_USER
+        AND (
+          se.expl_id = e.expl_id
+          OR (se.expl_id = ANY (e.expl_visibility))
+        )
+    )
+  );
+
+UPDATE config_form_fields
+SET widgettype = 'combo'
+WHERE formname = 'generic'
+    AND formtype = 'form_featuretype_change'
+    AND columnname = 'featurecat_id'
+    AND tabname = 'tab_none';
+
+
+-- gw_fct_admin_widen_columns lives in base/fct (code 3590). It widens without a table rewrite
+-- for varchar, rebuilds the views in this schema that read the columns from their current
+-- definition and never uses CASCADE. See the function header for what it keeps and what blocks it.
+
+INSERT INTO sys_function (id, function_name, project_type, function_type, input_params, return_type, descript, sys_role, sample_query, "source", function_alias)
+VALUES
+	(3590, 'gw_fct_admin_widen_columns', 'utils', 'function', 'json', 'json',
+		'Widens table columns and rebuilds the views in the schema that read them, without CASCADE',
+		'role_admin', NULL, 'core', 'Widen columns')
+ON CONFLICT (id) DO UPDATE SET
+	function_name = EXCLUDED.function_name,
+	input_params = EXCLUDED.input_params,
+	return_type = EXCLUDED.return_type,
+	descript = EXCLUDED.descript,
+	sys_role = EXCLUDED.sys_role;
+
+
+-- EPA result names are varchar(50) on rpt_cat_result since 4.0.0, but the tables below stored the
+-- same result_id as varchar(30), so a name the dialog accepts failed on the first child insert.
+-- onBlocked raise: the update stops with nothing changed if another schema, a materialized view
+-- or a function depends on these columns.
+SELECT gw_fct_admin_widen_columns($${"data":{"onBlocked":"raise", "columns":[
+	{"table":"rpt_arc", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"rpt_node", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"rpt_inp_arc", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"rpt_inp_node", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"selector_rpt_main", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"selector_rpt_compare", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"selector_inp_result", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"temp_arc", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"temp_node", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_arc", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_node", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_inp_arc", "column":"result_id", "dataType":"varchar(50)"},
+	{"table":"archived_rpt_inp_node", "column":"result_id", "dataType":"varchar(50)"}
+]}}$$);
+
+
+-- The groups below use onBlocked skip: if something outside this schema depends on a column, that
+-- group is left as it was (NOTICE with the blockers) and the update goes on.
+
+-- Price ids. plan_price_cat.id and the catalog ids are varchar(30), and gw_fct_import_catalog /
+-- gw_fct_import_dbprices write catalog ids and the user label as price ids, so every column that
+-- holds a price id moves to varchar(30).
+SELECT gw_fct_admin_widen_columns($${"data":{"onBlocked":"skip", "columns":[
+	{"table":"plan_price", "column":"id", "dataType":"varchar(30)"},
+	{"table":"plan_price", "column":"pricecat_id", "dataType":"varchar(30)"},
+	{"table":"plan_price_compost", "column":"compost_id", "dataType":"varchar(30)"},
+	{"table":"plan_price_compost", "column":"simple_id", "dataType":"varchar(30)"},
+	{"table":"plan_psector_x_other", "column":"price_id", "dataType":"varchar(30)"},
+	{"table":"plan_reh_result_arc", "column":"pcompost_id", "dataType":"varchar(30)"},
+	{"table":"plan_reh_result_node", "column":"pcompost_id", "dataType":"varchar(30)"},
+	{"table":"cat_arc", "column":"cost", "dataType":"varchar(30)"},
+	{"table":"cat_arc", "column":"m2bottom_cost", "dataType":"varchar(30)"},
+	{"table":"cat_arc", "column":"m3protec_cost", "dataType":"varchar(30)"},
+	{"table":"cat_node", "column":"cost", "dataType":"varchar(30)"},
+	{"table":"cat_link", "column":"cost", "dataType":"varchar(30)"},
+	{"table":"cat_link", "column":"m2bottom_cost", "dataType":"varchar(30)"},
+	{"table":"cat_link", "column":"m3protec_cost", "dataType":"varchar(30)"},
+	{"table":"cat_soil", "column":"m2trenchl_cost", "dataType":"varchar(30)"},
+	{"table":"cat_soil", "column":"m3exc_cost", "dataType":"varchar(30)"},
+	{"table":"cat_soil", "column":"m3excess_cost", "dataType":"varchar(30)"},
+	{"table":"cat_soil", "column":"m3fill_cost", "dataType":"varchar(30)"},
+	{"table":"cat_pavement", "column":"m2_cost", "dataType":"varchar(30)"}
+]}}$$);
+
+-- Catalog keys stored narrower than the catalog they reference. Brand and model go to varchar(50)
+-- in both project types; ws already had it, ud had varchar(30).
+SELECT gw_fct_admin_widen_columns($${"data":{"onBlocked":"skip", "columns":[
+	{"table":"plan_arc_x_pavement", "column":"pavcat_id", "dataType":"varchar(30)"},
+	{"table":"plan_reh_result_arc", "column":"arc_type", "dataType":"varchar(30)"},
+	{"table":"doc_x_workcat", "column":"workcat_id", "dataType":"varchar(255)"},
+	{"table":"doc_x_visit", "column":"visit_id", "dataType":"int8"},
+	{"table":"cat_brand", "column":"id", "dataType":"varchar(50)"},
+	{"table":"cat_brand_model", "column":"id", "dataType":"varchar(50)"},
+	{"table":"cat_brand_model", "column":"catbrand_id", "dataType":"varchar(50)"},
+	{"table":"cat_element", "column":"brand", "dataType":"varchar(50)"},
+	{"table":"cat_element", "column":"model", "dataType":"varchar(50)"},
+	{"table":"cat_arc", "column":"brand_id", "dataType":"varchar(50)"},
+	{"table":"cat_arc", "column":"model_id", "dataType":"varchar(50)"},
+	{"table":"cat_node", "column":"brand_id", "dataType":"varchar(50)"},
+	{"table":"cat_node", "column":"model_id", "dataType":"varchar(50)"},
+	{"table":"cat_connec", "column":"brand_id", "dataType":"varchar(50)"},
+	{"table":"cat_connec", "column":"model_id", "dataType":"varchar(50)"},
+	{"table":"cat_link", "column":"brand_id", "dataType":"varchar(50)"},
+	{"table":"cat_link", "column":"model_id", "dataType":"varchar(50)"}
+]}}$$);
+
+-- Feature tables. Their ve_* views are the ones projects customise most.
+SELECT gw_fct_admin_widen_columns($${"data":{"onBlocked":"skip", "columns":[
+	{"table":"connec", "column":"soilcat_id", "dataType":"varchar(30)"},
+	{"table":"element", "column":"workcat_id", "dataType":"varchar(255)"},
+	{"table":"element", "column":"workcat_id_end", "dataType":"varchar(255)"}
+]}}$$);

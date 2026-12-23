@@ -517,13 +517,27 @@ BEGIN
 						LIMIT 1;
 						v_connect.arc_id = v_arc.arc_id;
 						IF NOT FOUND THEN
-							v_arc := json_populate_record(NULL::arc, json_build_object(
-								'expl_id', v_node.expl_id,
-								'sector_id', v_node.sector_id,
-								'omzone_id', v_node.omzone_id,
-								'dma_id', v_node.dma_id,
-								'state', v_node.state
-							));
+							-- Node with no incident arc: copy mapzones from the node so the link/connec update does not null them.
+							IF v_projecttype = 'WS' THEN
+								v_arc := json_populate_record(NULL::arc, json_build_object(
+									'expl_id', v_node.expl_id,
+									'sector_id', v_node.sector_id,
+									'omzone_id', v_node.omzone_id,
+									'dma_id', v_node.dma_id,
+									'presszone_id', v_node.presszone_id,
+									'dqa_id', v_node.dqa_id,
+									'minsector_id', v_node.minsector_id,
+									'state', v_node.state
+								));
+							ELSE
+								v_arc := json_populate_record(NULL::arc, json_build_object(
+									'expl_id', v_node.expl_id,
+									'sector_id', v_node.sector_id,
+									'omzone_id', v_node.omzone_id,
+									'dma_id', v_node.dma_id,
+									'state', v_node.state
+								));
+							END IF;
 						END IF;
 					END IF;
 

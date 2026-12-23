@@ -31,7 +31,7 @@ SELECT columns_are(
 -- Check column types
 SELECT col_type_is('v_ui_arc_x_relations', 'rid', 'int8', 'Column rid should be int8');
 SELECT col_type_is('v_ui_arc_x_relations', 'arc_id', 'int4', 'Column arc_id should be int4');
-SELECT col_type_is('v_ui_arc_x_relations', 'featurecat_id', 'varchar(18)', 'Column featurecat_id should be varchar(18)');
+SELECT col_type_is('v_ui_arc_x_relations', 'featurecat_id', 'varchar(30)', 'Column featurecat_id should be varchar(30)');
 SELECT col_type_is('v_ui_arc_x_relations', 'catalog', 'varchar(30)', 'Column catalog should be varchar(30)');
 SELECT col_type_is('v_ui_arc_x_relations', 'feature_id', 'int4', 'Column feature_id should be int4');
 SELECT col_type_is('v_ui_arc_x_relations', 'feature_code', 'text', 'Column feature_code should be text');

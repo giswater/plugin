@@ -30,7 +30,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('archived_rpt_inp_raingage', 'id', 'int8', 'Column id should be int8');
-SELECT col_type_is('archived_rpt_inp_raingage', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('archived_rpt_inp_raingage', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('archived_rpt_inp_raingage', 'rg_id', 'varchar(16)', 'Column rg_id should be varchar(16)');
 SELECT col_type_is('archived_rpt_inp_raingage', 'form_type', 'varchar(12)', 'Column form_type should be varchar(12)');
 SELECT col_type_is('archived_rpt_inp_raingage', 'intvl', 'varchar(10)', 'Column intvl should be varchar(10)');

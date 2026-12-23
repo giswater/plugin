@@ -1,0 +1,1 @@
+- Restore the gw_trg_edit_controls triggers lost in upgrades (lock_level and protected mapzones)

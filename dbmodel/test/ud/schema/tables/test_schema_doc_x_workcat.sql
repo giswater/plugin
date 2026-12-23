@@ -28,7 +28,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('doc_x_workcat', 'doc_id', 'int4', 'Column doc_id should be int4');
-SELECT col_type_is('doc_x_workcat', 'workcat_id', 'varchar(30)', 'Column workcat_id should be varchar(30)');
+SELECT col_type_is('doc_x_workcat', 'workcat_id', 'varchar(255)', 'Column workcat_id should be varchar(255)');
 
 -- Check foreign keys
 SELECT has_fk('doc_x_workcat', 'Table doc_x_workcat should have foreign keys');

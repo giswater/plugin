@@ -39,8 +39,8 @@ SELECT col_type_is('v_rpt_comp_arc', 'arc_id', 'varchar(16)', 'Column arc_id sho
 SELECT col_type_is('v_rpt_comp_arc', 'arc_type', 'varchar(30)', 'Column arc_type should be varchar(30)');
 SELECT col_type_is('v_rpt_comp_arc', 'sector_id', 'int4', 'Column sector_id should be int4');
 SELECT col_type_is('v_rpt_comp_arc', 'arccat_id', 'varchar(30)', 'Column arccat_id should be varchar(30)');
-SELECT col_type_is('v_rpt_comp_arc', 'main_result', 'varchar(30)', 'Column main_result should be varchar(30)');
-SELECT col_type_is('v_rpt_comp_arc', 'compare_result', 'varchar(30)', 'Column compare_result should be varchar(30)');
+SELECT col_type_is('v_rpt_comp_arc', 'main_result', 'varchar(50)', 'Column main_result should be varchar(50)');
+SELECT col_type_is('v_rpt_comp_arc', 'compare_result', 'varchar(50)', 'Column compare_result should be varchar(50)');
 SELECT col_type_is('v_rpt_comp_arc', 'flow_max_main', 'numeric', 'Column flow_max_main should be numeric');
 SELECT col_type_is('v_rpt_comp_arc', 'flow_max_compare', 'numeric', 'Column flow_max_compare should be numeric');
 SELECT col_type_is('v_rpt_comp_arc', 'flow_max_diff', 'numeric', 'Column flow_max_diff should be numeric');
