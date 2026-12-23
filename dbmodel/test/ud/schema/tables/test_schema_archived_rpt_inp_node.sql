@@ -37,7 +37,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('archived_rpt_inp_node', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('archived_rpt_inp_node', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('archived_rpt_inp_node', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('archived_rpt_inp_node', 'node_id', 'int4', 'Column node_id should be int4');
 SELECT col_type_is('archived_rpt_inp_node', 'top_elev', 'numeric(12,3)', 'Column top_elev should be numeric(12,3)');
 SELECT col_type_is('archived_rpt_inp_node', 'ymax', 'numeric(12,3)', 'Column ymax should be numeric(12,3)');

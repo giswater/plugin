@@ -1,0 +1,1 @@
+- Persist `xyz_date` on insert and update of node and connec (`gw_trg_edit_node`, `gw_trg_edit_connec`) (#1005).

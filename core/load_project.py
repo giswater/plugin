@@ -16,7 +16,7 @@ from qgis.PyQt.sip import isdeleted
 
 from .models.plugin_toolbar import GwPluginToolbar
 from .toolbars import buttons
-from .utils import tools_gw
+from .utils import tools_audit, tools_gw
 from .threads.project_layers_config import GwProjectLayersConfig
 from .threads.project_check import GwProjectCheckTask
 from .threads.combo_loader import clear_combo_query_cache, install_combo_cache_invalidation
@@ -38,7 +38,7 @@ class GwLoadProject(QObject):
         self.plugin_toolbars = {}
         self.buttons_to_hide = []
         self.buttons = {}
-        self.is_role_cm_edit = False
+        self.is_role_addon_cm_edit = False
         self.manage_new_psector = None
         self.selected_psector_id: int | None = None
         self.gw_locator_filter = None
@@ -73,6 +73,7 @@ class GwLoadProject(QObject):
         schema_name = layer_source['schema']
         if schema_name:
             lib_vars.schema_name = schema_name.replace('"', '')
+        tools_audit.reset()
 
         # Set PostgreSQL parameter 'search_path'
         tools_db.set_search_path(layer_source['schema'])
@@ -205,6 +206,7 @@ class GwLoadProject(QObject):
 
         # Apply campaign form configuration
         self._apply_campaign_form_config()
+        tools_audit.trace('project')
 
     # region private functions
 
@@ -788,16 +790,16 @@ class GwLoadProject(QObject):
 
     def _check_user_roles(self):
         """ Check user roles and show/hide toolbars """
-        self.is_role_cm_edit = False
+        self.is_role_addon_cm_edit = False
 
         # Check cm role and adjust CM toolbar if necessary
         cm_role = tools_gw.get_cm_user_role()
-        is_cm_admin = tools_db.check_role_user('role_cm_admin')
+        is_cm_admin = tools_db.check_role_user('role_addon_cm_admin')
         if cm_role:
             cm_role_list = list(cm_role)
-            if 'role_cm_edit' in cm_role_list:
-                self.is_role_cm_edit = True
-                # Hide buttons not wanted for role_cm_edit
+            if 'role_addon_cm_edit' in cm_role_list:
+                self.is_role_addon_cm_edit = True
+                # Hide buttons not wanted for role_addon_cm_edit
                 self._hide_button('86', True)  # GwAddLotButton
                 self._hide_button('87', True)  # GwLotResourceManagementButton
 

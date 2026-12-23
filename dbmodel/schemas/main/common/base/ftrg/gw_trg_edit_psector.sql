@@ -23,6 +23,7 @@ DECLARE
 	v_parent_id integer;
 	v_state_obsolete_planified integer;
 	v_psector_geom geometry;
+	v_original_disable_fkarray text;
 BEGIN
 
     EXECUTE 'SET search_path TO '||quote_literal(TG_TABLE_SCHEMA)||', public';
@@ -290,18 +291,24 @@ BEGIN
         RETURN NEW;
 
     ELSIF TG_OP = 'DELETE' THEN
-		-- temporary disable trigger gw_trg_fk_array_id_table
-		ALTER TABLE arc DISABLE TRIGGER gw_trg_fk_array_id_table;
-		ALTER TABLE arc DISABLE TRIGGER gw_trg_fk_array_id_table_update;
+		-- temporary disable gw_trg_fk_array_id_table on arc
+		SELECT value INTO v_original_disable_fkarray FROM config_param_user
+		WHERE parameter = 'edit_disable_arc_fkarray' AND cur_user = current_user;
+
+		INSERT INTO config_param_user (parameter, value, cur_user)
+		VALUES ('edit_disable_arc_fkarray', 'true', current_user)
+		ON CONFLICT (parameter, cur_user) DO UPDATE SET value = EXCLUDED.value;
+
 		DELETE FROM connec WHERE state = 2 AND connec_id IN (SELECT connec_id FROM plan_psector_x_connec WHERE psector_id = OLD.psector_id);
 		IF v_projectype='UD' THEN
 			DELETE FROM gully WHERE state = 2 AND gully_id IN (SELECT gully_id FROM plan_psector_x_gully WHERE psector_id = OLD.psector_id);
 		END IF;
 		DELETE FROM arc WHERE state = 2 AND arc_id IN (SELECT arc_id FROM plan_psector_x_arc WHERE psector_id = OLD.psector_id) ;
 		DELETE FROM node WHERE state = 2 AND node_id IN (SELECT node_id FROM plan_psector_x_node WHERE psector_id = OLD.psector_id);
-		-- restore trigger gw_trg_fk_array_id_table
-		ALTER TABLE arc ENABLE TRIGGER gw_trg_fk_array_id_table;
-		ALTER TABLE arc ENABLE TRIGGER gw_trg_fk_array_id_table_update;
+
+		UPDATE config_param_user SET value = COALESCE(v_original_disable_fkarray, 'false')
+		WHERE parameter = 'edit_disable_arc_fkarray' AND cur_user = current_user;
+
 		DELETE FROM plan_psector WHERE psector_id = OLD.psector_id;
 
 		RETURN NULL;

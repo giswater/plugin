@@ -27,12 +27,12 @@ SELECT columns_are(
 );
 
 -- Check column types
-SELECT col_type_is('plan_price', 'id', 'varchar(16)', 'Column id should be varchar(16)');
+SELECT col_type_is('plan_price', 'id', 'varchar(30)', 'Column id should be varchar(30)');
 SELECT col_type_is('plan_price', 'unit', 'varchar(5)', 'Column unit should be varchar(5)');
 SELECT col_type_is('plan_price', 'descript', 'varchar(100)', 'Column descript should be varchar(100)');
 SELECT col_type_is('plan_price', 'text', 'text', 'Column text should be text');
 SELECT col_type_is('plan_price', 'price', 'numeric(12,4)', 'Column price should be numeric(12,4)');
-SELECT col_type_is('plan_price', 'pricecat_id', 'varchar(16)', 'Column pricecat_id should be varchar(16)');
+SELECT col_type_is('plan_price', 'pricecat_id', 'varchar(30)', 'Column pricecat_id should be varchar(30)');
 
 -- Check foreign keys
 SELECT has_fk('plan_price', 'Table plan_price should have foreign keys');

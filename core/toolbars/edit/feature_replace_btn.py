@@ -37,12 +37,13 @@ class GwFeatureReplaceButton(GwMaptool):
         self.feature_id = None
         self.actions = actions
         if not self.actions:
-            self.actions = [['ARC', tools_qt.tr('ARC'), ['operative', 'plan']], ['NODE', tools_qt.tr('NODE'), ['operative']], ['CONNEC', tools_qt.tr('CONNEC'), ['operative']]]
+            self.actions = [['ARC', tools_qt.tr('ARC'), ['operative', 'plan']], ['NODE', tools_qt.tr('NODE'), ['operative']], ['CONNEC', tools_qt.tr('CONNEC'), ['operative']],
+                            ['LINK', tools_qt.tr('LINK'), ['operative']]]
         if global_vars.project_type in ('UD', 'ud'):
             self.actions.append(['GULLY', tools_qt.tr('GULLY'), ['operative']])
         self.list_tables = list_tables
         if not self.list_tables:
-            self.list_tables = ['ve_arc', 've_node', 've_connec', 've_gully']
+            self.list_tables = ['ve_arc', 've_node', 've_connec', 've_gully', 've_link']
 
         # Create a menu and add all the actions
         if toolbar is not None:
@@ -140,6 +141,8 @@ class GwFeatureReplaceButton(GwMaptool):
                 self.feature_type = 'gully'
             elif tablename == 've_arc':
                 self.feature_type = 'arc'
+            elif tablename == 've_link':
+                self.feature_type = 'link'
 
             self.geom_view = tablename
             self.cat_table = f'cat_{self.feature_type}'
@@ -254,7 +257,7 @@ class GwFeatureReplaceButton(GwMaptool):
             feature_type_new = tools_qt.get_text(self.dlg_replace, "feature_type_new")
             if feature_type_new:
                 sql = None
-                if self.feature_type in ('node', 'connec', 'gully'):
+                if self.feature_type in ('node', 'connec', 'gully', 'link'):
                     sql = (f"SELECT DISTINCT(id), id as idval "
                            f"FROM {self.cat_table} "
                            f"WHERE {self.feature_type}_type = '{feature_type_new}' or {self.feature_type}_type IS NULL "
@@ -276,6 +279,13 @@ class GwFeatureReplaceButton(GwMaptool):
             self.dlg_replace.lbl_keep_customer_code.setVisible(False)
             self.dlg_replace.chk_keep_customer_code.setVisible(False)
         tools_qt.set_checked(self.dlg_replace, 'chk_keep_sys_code', True)
+
+        # Links have neither epa values nor asset_id
+        if self.feature_type == 'link':
+            self.dlg_replace.lbl_keep_epa_values.setVisible(False)
+            self.dlg_replace.keep_epa_values.setVisible(False)
+            self.dlg_replace.lbl_keep_asset_id.setVisible(False)
+            self.dlg_replace.chk_keep_asset_id.setVisible(False)
 
         self.dlg_replace.feature_type_new.currentIndexChanged.connect(self._edit_change_elem_type_get_value)
         self.dlg_replace.btn_catalog.clicked.connect(partial(self._open_catalog, self.feature_type))

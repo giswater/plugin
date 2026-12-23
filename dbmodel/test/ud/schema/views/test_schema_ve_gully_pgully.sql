@@ -96,7 +96,7 @@ SELECT col_type_is('ve_gully_pgully', 'dma_id', 'int4', 'Column dma_id should be
 SELECT col_type_is('ve_gully_pgully', 'omzone_type', 'varchar(30)', 'Column omzone_type should be varchar(30)');
 SELECT col_type_is('ve_gully_pgully', 'omunit_id', 'int4', 'Column omunit_id should be int4');
 SELECT col_type_is('ve_gully_pgully', 'minsector_id', 'int4', 'Column minsector_id should be int4');
-SELECT col_type_is('ve_gully_pgully', 'soilcat_id', 'varchar(16)', 'Column soilcat_id should be varchar(16)');
+SELECT col_type_is('ve_gully_pgully', 'soilcat_id', 'varchar(30)', 'Column soilcat_id should be varchar(30)');
 SELECT col_type_is('ve_gully_pgully', 'function_type', 'varchar(50)', 'Column function_type should be varchar(50)');
 SELECT col_type_is('ve_gully_pgully', 'category_type', 'varchar(50)', 'Column category_type should be varchar(50)');
 SELECT col_type_is('ve_gully_pgully', 'location_type', 'varchar(50)', 'Column location_type should be varchar(50)');

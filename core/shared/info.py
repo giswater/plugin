@@ -595,9 +595,17 @@ class GwInfo(QObject):
         for tab in self.visible_tabs.values():
             tab_order[tab['tabName']] = tab['orderby']
 
-        for tab_name, tab_index in sorted(tab_order.items(), key=lambda item: item[1]):
+        # orderby is the target index. A repeated value would land on the same
+        # index and push the earlier tab out, so shift this tab and every later
+        # one by the number of repeats seen so far.
+        offset = 0
+        previous_orderby = None
+        for tab_name, orderby in sorted(tab_order.items(), key=lambda item: item[1]):
+            if previous_orderby is not None and orderby == previous_orderby:
+                offset += 1
+            previous_orderby = orderby
             old_position = tools_qt.get_tab_index_by_tab_name(self.tab_main, tab_name)
-            new_position = tab_index
+            new_position = orderby + offset
             self.tab_main.tabBar().moveTab(old_position, new_position)
 
         for x in range(self.tab_main.count() - 1, -1, -1):
@@ -1689,7 +1697,9 @@ class GwInfo(QObject):
                     tools_gw.enable_widgets(dialog, self.epa_complet_result['body']['data'], False)
                 self._enable_actions(dialog, False)
                 return False
-            save = self._ask_for_save(action_edit, fid)
+            # Accept saves without asking. Apply does the same. The question only
+            # remains when leaving edit mode with the pencil, where Cancel means discard.
+            save = True if from_apply else self._ask_for_save(action_edit, fid)
             if save:
                 accepted = self._manage_accept(
                     dialog, action_edit, new_feature, self.my_json, False, generic, keep_editing=from_apply)
@@ -1823,6 +1833,28 @@ class GwInfo(QObject):
             return False
         return True
 
+    def _drop_insert_buffer(self):
+        """ Remove the digitized feature once setfields has stored it.
+
+        Accept gets this for free: closing the dialog rolls the layer back.
+        Apply keeps the dialog open, so the buffer geometry and the database
+        geometry (reversed when the slope demands it) were both on the map.
+        """
+
+        layer = self.layer_new_feature or self.layer
+        if layer is None:
+            return
+        try:
+            if layer.isEditable():
+                layer.rollBack()
+            layer.dataProvider().reloadData()
+            # The form stays in edit mode. A fresh session has no buffered geometry.
+            if not layer.isEditable():
+                layer.startEditing()
+            layer.triggerRepaint()
+        except (AttributeError, RuntimeError):
+            pass
+
     def _roll_back(self):
         """ Discard changes in current layer """
         self._disconnect_signals()
@@ -1902,6 +1934,11 @@ class GwInfo(QObject):
             return False
 
         after_insert = False
+        # New feature: setfields writes the row, including a geometry the trigger may reverse.
+        # The digitized copy stays in the edit buffer until the dialog closes and rolls back,
+        # so Apply was drawing both directions. Drop that copy here, while the form stays open.
+        inserted_new = False
+        drop_insert_buffer = False
 
         # Tab data
         p_table_id = complet_result['body']['feature']['tableName']
@@ -1925,6 +1962,7 @@ class GwInfo(QObject):
 
             # If we create a new feature
             if self.new_feature_id is not None:
+                inserted_new = not close_dlg
                 if new_feature is False:
                     new_feature = tools_qt.get_feature_by_id(self.layer, self.new_feature_id)
                 new_feature.setAttribute(id_name, newfeature_id)
@@ -2006,7 +2044,14 @@ class GwInfo(QObject):
                     msg_level = 1
                 msg_level = Qgis.MessageLevel(msg_level)
                 tools_qgis.show_message(msg, message_level=msg_level, dialog=dialog)
+                if inserted_new:
+                    drop_insert_buffer = True
                 self._reload_fields(dialog, json_result, p_widget)
+                # Focus-loss save does not ask "Are you sure?". setfields only returns
+                # autoupdateReloadFields (sys_*), so elev/ymax stay stale until Apply+OK,
+                # which is the path that calls refresh_from_db. Do that re-read here too.
+                if p_widget and not close_dlg:
+                    self.refresh_from_db()
                 if epa_type_changed:
                     self.epa_type = str(new_epa_type_value)
                     self._reload_epa_tab(dialog)
@@ -2051,6 +2096,9 @@ class GwInfo(QObject):
         # Update geometry even when no other fields changed (Set Geom on GENELEM)
         if self.point_xy.get('x') is not None:
             self._update_geom(p_table_id, id_name, newfeature_id)
+
+        if drop_insert_buffer:
+            self._drop_insert_buffer()
 
         # Force a map refresh
         tools_qgis.refresh_map_canvas()  # First refresh all the layers
@@ -2399,6 +2447,10 @@ class GwInfo(QObject):
             if widget is None:
                 widget = dialog.findChild(QPushButton, f'{field["widgetname"]}')
             if widget:
+                # Buttons other than arc node_1/node_2 come back without "value".
+                # KeyError here aborts the rest of the refresh, so later columns stay stale.
+                if 'value' not in field:
+                    continue
                 cur_value = tools_qt.get_text(dialog, widget, return_string_null=False)
                 value = field["value"]
                 if value is None:
@@ -4204,8 +4256,10 @@ def tbl_data_changed(info, view, tbl, model, addparam, index):
     if ids not in getattr(info, f"my_json_{view}"):
         getattr(info, f"my_json_{view}")[ids] = {}
 
-    # Get edited cell
-    fieldname = model.headerData(index.column(), Qt.Orientation.Horizontal)
+    # DisplayRole is the label ("Demand"). The SQL column is UserRole / columns dict.
+    fieldname = tools_gw.get_model_column_name(tbl, index.column())
+    if not fieldname:
+        return
     field = index.data()
 
     # Fill my_json

@@ -46,7 +46,7 @@ SELECT col_type_is('ve_epa_pipe', 'reactionparam', 'varchar(30)', 'Column reacti
 SELECT col_type_is('ve_epa_pipe', 'reactionvalue', 'varchar(30)', 'Column reactionvalue should be varchar(30)');
 SELECT col_type_is('ve_epa_pipe', 'bulk_coeff', 'float8', 'Column bulk_coeff should be float8');
 SELECT col_type_is('ve_epa_pipe', 'wall_coeff', 'float8', 'Column wall_coeff should be float8');
-SELECT col_type_is('ve_epa_pipe', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('ve_epa_pipe', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('ve_epa_pipe', 'flow_max', 'numeric', 'Column flow_max should be numeric');
 SELECT col_type_is('ve_epa_pipe', 'flow_min', 'numeric', 'Column flow_min should be numeric');
 SELECT col_type_is('ve_epa_pipe', 'flow_avg', 'numeric(12,2)', 'Column flow_avg should be numeric(12,2)');

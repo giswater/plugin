@@ -30,7 +30,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('cat_connec', 'id', 'varchar(30)', 'Column id should be varchar(30)');
-SELECT col_type_is('cat_connec', 'connec_type', 'varchar(18)', 'Column connec_type should be varchar(18)');
+SELECT col_type_is('cat_connec', 'connec_type', 'varchar(30)', 'Column connec_type should be varchar(30)');
 SELECT col_type_is('cat_connec', 'matcat_id', 'varchar(16)', 'Column matcat_id should be varchar(16)');
 SELECT col_type_is('cat_connec', 'pnom', 'varchar(16)', 'Column pnom should be varchar(16)');
 SELECT col_type_is('cat_connec', 'dnom', 'varchar(16)', 'Column dnom should be varchar(16)');

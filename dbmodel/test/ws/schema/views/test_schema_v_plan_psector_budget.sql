@@ -31,7 +31,7 @@ SELECT columns_are(
 SELECT col_type_is('v_plan_psector_budget', 'rid', 'int8', 'Column rid should be int8');
 SELECT col_type_is('v_plan_psector_budget', 'psector_id', 'int4', 'Column psector_id should be int4');
 SELECT col_type_is('v_plan_psector_budget', 'feature_type', 'text', 'Column feature_type should be text');
-SELECT col_type_is('v_plan_psector_budget', 'featurecat_id', 'varchar', 'Column featurecat_id should be varchar');
+SELECT col_type_is('v_plan_psector_budget', 'featurecat_id', 'varchar(30)', 'Column featurecat_id should be varchar(30)');
 SELECT col_type_is('v_plan_psector_budget', 'feature_id', 'int4', 'Column feature_id should be int4');
 SELECT col_type_is('v_plan_psector_budget', 'length', 'numeric', 'Column length should be numeric');
 SELECT col_type_is('v_plan_psector_budget', 'unitary_cost', 'numeric', 'Column unitary_cost should be numeric');

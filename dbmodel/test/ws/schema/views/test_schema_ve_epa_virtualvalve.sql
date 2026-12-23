@@ -40,7 +40,7 @@ SELECT col_type_is('ve_epa_virtualvalve', 'curve_id', 'varchar(16)', 'Column cur
 SELECT col_type_is('ve_epa_virtualvalve', 'minorloss', 'numeric(12,4)', 'Column minorloss should be numeric(12,4)');
 SELECT col_type_is('ve_epa_virtualvalve', 'status', 'varchar(12)', 'Column status should be varchar(12)');
 SELECT col_type_is('ve_epa_virtualvalve', 'init_quality', 'float8', 'Column init_quality should be float8');
-SELECT col_type_is('ve_epa_virtualvalve', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('ve_epa_virtualvalve', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('ve_epa_virtualvalve', 'flowmax', 'numeric', 'Column flowmax should be numeric');
 SELECT col_type_is('ve_epa_virtualvalve', 'flowmin', 'numeric', 'Column flowmin should be numeric');
 SELECT col_type_is('ve_epa_virtualvalve', 'flowavg', 'numeric(12,2)', 'Column flowavg should be numeric(12,2)');

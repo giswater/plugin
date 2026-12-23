@@ -30,7 +30,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('archived_rpt_subcatchrunoff_sum', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('archived_rpt_subcatchrunoff_sum', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('archived_rpt_subcatchrunoff_sum', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('archived_rpt_subcatchrunoff_sum', 'subc_id', 'varchar(16)', 'Column subc_id should be varchar(16)');
 SELECT col_type_is('archived_rpt_subcatchrunoff_sum', 'tot_precip', 'numeric(12,4)', 'Column tot_precip should be numeric(12,4)');
 SELECT col_type_is('archived_rpt_subcatchrunoff_sum', 'tot_runon', 'numeric(12,4)', 'Column tot_runon should be numeric(12,4)');

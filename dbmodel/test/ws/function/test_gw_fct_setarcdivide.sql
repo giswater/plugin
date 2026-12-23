@@ -11,8 +11,8 @@ SET client_min_messages TO WARNING;
 
 SET search_path = "SCHEMA_NAME", public, pg_catalog;
 
--- Plan for 1 test
-SELECT plan(1);
+-- Plan for 3 tests
+SELECT plan(3);
 
 
 INSERT INTO node (node_id, code, top_elev, "depth", nodecat_id, epa_type, sector_id, arc_id, parent_id, state, state_type, annotation, observ, "comment", dma_id, presszone_id, soilcat_id, function_type, category_type, fluid_type, location_type, workcat_id, workcat_id_end, builtdate, enddate, ownercat_id, muni_id, postcode, streetaxis_id, postnumber, postcomplement, streetaxis2_id, postnumber2, postcomplement2, descript, link, verified, rotation, the_geom, label_x, label_y, label_rotation, publish, inventory, hemisphere, expl_id, num_value, feature_type, created_at, updated_at, updated_by, created_by, minsector_id, dqa_id, staticpressure, district_id, adate, adescript, accessibility, workcat_id_plan, asset_id, om_state, conserv_state, access_type, placement_type, brand_id, model_id, serial_number)
@@ -33,6 +33,14 @@ flow_max, flow_min, flow_avg, vel_max, vel_min, vel_avg, created_at, created_by,
 VALUES('-904', '-904', '-902', 'SHUTOFF_VALVE', 51.5000, 0.0000, 0.000, '-901', 'SHUTOFF_VALVE', 3.500, 81.5000, 0.0000, 0.00, 'VIRTUAL', 'VARC', 'VARC', 'PE-HD', NULL, NULL, 999.00000, 'PIPE', 1, 2, 2, 1, (SELECT sector_id FROM sector WHERE code = '4' AND sector_id > 0), (SELECT presszone_id FROM presszone WHERE code = '5' AND presszone_id > 0), NULL, 119.69, (SELECT dma_id FROM dma WHERE code = '5' AND dma_id > 0), 'source-2', NULL, (SELECT dqa_id FROM dqa WHERE code = '4' AND dqa_id > 0), NULL, NULL, NULL, NULL, NULL, 10.05, NULL, 'soil1', 'St. Function', 'St. Category', 'St. Fluid', 'St. Location', 'work3', NULL, NULL, '1994-07-24', NULL, 'owner1', 2, '08830', 2, NULL, NULL, NULL, NULL, NULL, NULL, 1, 1, NULL, 'https://www.giswater.org', '0', NULL, NULL, NULL, NULL, NULL, true, NULL, NULL, NULL, '255,255,204', '254,217,166', NULL, 'Asphalt', NULL, NULL, NULL, NULL, true, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, '2020-08-13 09:15:52.000', 'postgres', '2025-01-21 17:20:21.000', 'postgres', 'SRID=25831;LINESTRING (419190.45461029344 4576779.998060674, 419189.1684562919 4576779.026603929)'::public.geometry, 'PIPE');
 
 UPDATE node SET the_geom = ST_GeomFromText('POINT(419189.81153329264 4576779.512332302)', 25831) WHERE node_id = '-903';
+UPDATE arc SET asset_id = 'ASSET-DIV', sys_code = 'SYS-DIV'
+WHERE arc_id = (
+    SELECT a.arc_id FROM ve_arc a
+    JOIN node n ON n.node_id = '-903'
+    WHERE ST_DWithin(n.the_geom, a.the_geom, 0.05)
+      AND a.node_1 IS DISTINCT FROM n.node_id AND a.node_2 IS DISTINCT FROM n.node_id
+    ORDER BY a.the_geom <-> n.the_geom LIMIT 1
+);
 
 -- Create roles for testing
 CREATE USER plan_user;
@@ -50,12 +58,35 @@ GRANT role_om to om_user;
 CREATE USER basic_user;
 GRANT role_basic to basic_user;
 
--- Extract and test the "status" field from the function's JSON response
+CREATE TEMP TABLE _divide_result AS
+SELECT gw_fct_setarcdivide($${"client":{"device":4, "lang":"es_ES", "infoType":1, "epsg":25831}, "form":{},
+    "feature":{"id":["-903"]}, "data":{"filterFields":{}, "pageInfo":{},
+    "keep_asset_id":"False", "keep_sys_code":"False"}}$$)::json AS result;
+
 SELECT is (
-    (gw_fct_setarcdivide($${"client":{"device":4, "lang":"es_ES", "infoType":1, "epsg":25831}, "form":{},
-    "feature":{"id":["-903"]}, "data":{"filterFields":{}, "pageInfo":{}}}$$)::JSON)->>'status',
+    (SELECT result->>'status' FROM _divide_result),
     'Accepted',
     'Check if gw_fct_setarcdivide returns status "Accepted"'
+);
+
+SELECT is(
+    (SELECT count(*)::int FROM arc WHERE arc_id::text IN (
+        SELECT arc_id1::text FROM audit_arc_traceability WHERE type = 'DIVIDE ARC' AND node_id::text = '-903'
+        UNION
+        SELECT arc_id2::text FROM audit_arc_traceability WHERE type = 'DIVIDE ARC' AND node_id::text = '-903'
+    ) AND asset_id IS NULL),
+    2,
+    'keep_asset_id false clears asset_id on both new arcs'
+);
+
+SELECT is(
+    (SELECT count(*)::int FROM arc WHERE arc_id::text IN (
+        SELECT arc_id1::text FROM audit_arc_traceability WHERE type = 'DIVIDE ARC' AND node_id::text = '-903'
+        UNION
+        SELECT arc_id2::text FROM audit_arc_traceability WHERE type = 'DIVIDE ARC' AND node_id::text = '-903'
+    ) AND sys_code IS NULL),
+    2,
+    'keep_sys_code false clears sys_code on both new arcs'
 );
 
 -- Finish the test

@@ -95,6 +95,8 @@ v_node_id integer;
 v_arc_closest integer;
 v_set_arc_obsolete boolean;
 v_set_old_code boolean;
+v_keep_asset_id boolean;
+v_keep_sys_code boolean;
 v_custom_code_autofill boolean;
 v_code_autofill boolean;
 v_obsoletetype integer;
@@ -126,6 +128,9 @@ BEGIN
 	-- Get parameters from input json
 	v_array_node_id = lower(((p_data ->>'feature')::json->>'id'));
 	v_skipinitendmessage = (((p_data ->>'data')::json->>'parameters')::json->>'skipInitEndMessage')::boolean;
+	-- Missing keys keep the previous behaviour: both new arcs inherit asset_id and sys_code.
+	v_keep_asset_id = COALESCE(((p_data ->>'data')::json->>'keep_asset_id')::boolean, true);
+	v_keep_sys_code = COALESCE(((p_data ->>'data')::json->>'keep_sys_code')::boolean, true);
 
 	v_node_id = (SELECT json_array_elements_text(v_array_node_id)::integer);
 	-- Get project type
@@ -285,6 +290,15 @@ BEGIN
 						rec_aux2.code := rec_aux2.arc_id;
 					ELSE
 						rec_aux2.code := NULL;
+					END IF;
+
+					IF v_keep_asset_id IS NOT TRUE THEN
+						rec_aux1.asset_id := NULL;
+						rec_aux2.asset_id := NULL;
+					END IF;
+					IF v_keep_sys_code IS NOT TRUE THEN
+						rec_aux1.sys_code := NULL;
+						rec_aux2.sys_code := NULL;
 					END IF;
 
 					-- getting table child information (man_table)
@@ -603,7 +617,6 @@ BEGIN
 								SELECT a.arc_id INTO v_arc_closest FROM gully g, ve_arc a WHERE st_dwithin(a.the_geom, g.the_geom, 100) AND g.gully_id = rec_gully.gully_id
 								AND a.arc_id IN (rec_aux1.arc_id, rec_aux2.arc_id) LIMIT 1;
 								UPDATE gully SET arc_id = v_arc_closest WHERE arc_id = v_arc_id AND gully_id = rec_gully.gully_id;
-								UPDATE link SET exit_id = v_arc_closest WHERE link_id = rec_link.link_id;
 								v_arc_closest = null;
 							END LOOP;
 						END IF;
@@ -611,7 +624,6 @@ BEGIN
 						-- reconnect operative node links from node_1
 						FOR rec_link IN SELECT * FROM ve_link WHERE exit_type = 'NODE' AND exit_id = (SELECT node_1 FROM arc WHERE arc_id = rec_aux1.arc_id)
 						LOOP
-							UPDATE link SET exit_id = rec_aux1.arc_id  WHERE link_id = rec_link.link_id;
 							UPDATE connec SET arc_id = rec_aux1.arc_id WHERE arc_id = v_arc_id AND connec_id = rec_link.feature_id;
 							IF v_project_type ='UD' THEN
 								UPDATE gully SET arc_id = rec_aux1.arc_id WHERE arc_id = v_arc_id AND gully_id = rec_link.feature_id;
@@ -621,7 +633,6 @@ BEGIN
 						-- reconnect operative node links from node_2
 						FOR rec_link IN SELECT * FROM ve_link WHERE exit_type = 'NODE' AND exit_id = (SELECT node_2 FROM arc WHERE arc_id = rec_aux2.arc_id)
 						LOOP
-							UPDATE link SET exit_id = rec_aux2.arc_id  WHERE link_id = rec_link.link_id;
 							UPDATE connec SET arc_id = rec_aux2.arc_id WHERE arc_id = v_arc_id AND connec_id = rec_link.feature_id;
 							IF v_project_type ='UD' THEN
 								UPDATE gully SET arc_id = rec_aux2.arc_id WHERE arc_id = v_arc_id AND gully_id = rec_link.feature_id;

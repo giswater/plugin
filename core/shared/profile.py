@@ -32,6 +32,20 @@ _INTERP_PARAM_FIELDS = (
 )
 
 
+def format_guitar_value(value):
+    """Guitar text. Missing real data arrives as None or the string 'None'."""
+    if value in (None, 'None'):
+        return 'None'
+    return str(value)
+
+
+def pick_guitar_value(show_estimated, real_value, estimated_props, key):
+    """Real values live in descript. Estimated values live on the unscaled layer properties."""
+    if show_estimated and estimated_props is not None:
+        return format_guitar_value(estimated_props.get(key))
+    return format_guitar_value(real_value)
+
+
 class GwNodeData:
 
     def __init__(self):
@@ -55,6 +69,9 @@ class GwNodeData:
         self.node_2 = None
         self.total_distance = None
         self.descript = None
+        self.arc_id = None
+        self.arc_descript = None
+        self.descript_raw = None
         self.data_type = None
         self.surface_type = None
         self.none_values = None
@@ -70,6 +87,10 @@ class GwProfile:
         self.rotation_vd_exist = False
         self.lastnode_datatype = 'REAL'
         self.profile_json = None
+        self.show_estimated = False
+        self._est_points = {}
+        self._est_points_by_descript = {}
+        self._est_arcs = {}
         self.plot = None
         self._dlg = None
         self._title = None
@@ -120,6 +141,7 @@ class GwProfile:
         self.nodes = []
         self.links = []
         self.none_values = []
+        self.show_estimated = False
         self.set_draw_context(init_node, end_node, title, date, dlg)
         profile_json, _ = self.fetch_profile_values(init_node, end_node, links_distance, mid_features)
         if profile_json is None or profile_json.get('status') == 'Failed':
@@ -153,6 +175,10 @@ class GwProfile:
 
         # Clear plot
         plt.gcf().clear()
+
+        # Point/line layers are unscaled and already include estimated values.
+        # descript on nodes and arcs is the real data, taken before interpolation.
+        self._index_estimated_layers()
 
         # Set main parameters
         self._set_profile_variables(arcs, nodes, terrains)
@@ -299,6 +325,7 @@ class GwProfile:
             parameters.node_id = terrain['top_n1']
             parameters.geom = terrain['top_n2']
             parameters.descript = [json.loads(terrain['label_n1'], object_pairs_hook=OrderedDict)][0]
+            parameters.descript_raw = terrain['label_n1']
             parameters.surface_type = terrain['surface_type']
 
             self.links.append(parameters)
@@ -317,6 +344,9 @@ class GwProfile:
             self.nodes[n].slope = 1
             self.nodes[n].node_1 = arc['node_1']
             self.nodes[n].node_2 = arc['node_2']
+            self.nodes[n].arc_id = arc.get('arc_id')
+            raw_descript = arc.get('descript')
+            self.nodes[n].arc_descript = json.loads(raw_descript, object_pairs_hook=OrderedDict) if raw_descript else {}
             n += 1
 
     def _draw_start_node(self, node):
@@ -612,31 +642,93 @@ class GwProfile:
         self.slast2 = [s3x, s3y]
         self.ilast2 = [i3x, i3y]
 
+    def _index_estimated_layers(self):
+        """Index unscaled point/line features. Built before the scale update, so they still hold estimated values."""
+        self._est_points = {}
+        self._est_points_by_descript = {}
+        self._est_arcs = {}
+        data = {}
+        if self.profile_json:
+            data = (self.profile_json.get('body') or {}).get('data') or {}
+        for feat in self._layer_features(data.get('point')):
+            props = feat.get('properties') or {}
+            feature_id = props.get('feature_id')
+            if feature_id is not None:
+                self._est_points[str(feature_id)] = props
+            descript = props.get('descript')
+            if descript:
+                self._est_points_by_descript[descript] = props
+        for feat in self._layer_features(data.get('line')):
+            props = feat.get('properties') or {}
+            if props.get('feature_type') != 'ARC':
+                continue
+            feature_id = props.get('feature_id')
+            if feature_id is not None:
+                self._est_arcs[str(feature_id)] = props
+
+    @staticmethod
+    def _layer_features(layer):
+        if not layer or layer == '{}':
+            return []
+        if isinstance(layer, str):
+            try:
+                layer = json.loads(layer)
+            except (TypeError, ValueError):
+                return []
+        if not isinstance(layer, dict):
+            return []
+        return layer.get('features') or []
+
+    def _node_guitar(self, node, key):
+        props = self._est_points.get(str(node.node_id)) if node.node_id is not None else None
+        real = node.descript.get(key) if node.descript else None
+        return pick_guitar_value(self.show_estimated, real, props, key)
+
+    def _arc_guitar(self, node, key):
+        if node is None or node.arc_id is None:
+            return format_guitar_value(None)
+        props = self._est_arcs.get(str(node.arc_id))
+        real = node.arc_descript.get(key) if node.arc_descript else None
+        return pick_guitar_value(self.show_estimated, real, props, key)
+
+    def _terrain_guitar(self, link, key):
+        props = self._est_points_by_descript.get(link.descript_raw) if link.descript_raw else None
+        real = link.descript.get(key) if link.descript else None
+        return pick_guitar_value(self.show_estimated, real, props, key)
+
+    def _flag_missing(self, code, *labels):
+        if any(label == 'None' for label in labels):
+            self.none_values.append(code)
+
     def _fill_guitar_text_node(self, start_point, index):
         plt = tools_os.get_dep("matplotlib.pyplot")
 
         # Get stylesheet values
         text_color = self.profile_json['body']['data']['stylesheet']['guitar']['text']['color']
         text_weight = self.profile_json['body']['data']['stylesheet']['guitar']['text']['weight']
+        node = self.nodes[index]
 
         # Fill top_elevation
-        s = ' ' + '\n' + str(self.nodes[index].descript['top_elev']) + '\n' + ' '
+        s = ' ' + '\n' + self._node_guitar(node, 'top_elev') + '\n' + ' '
         xy = (Decimal(start_point), self.min_top_elev - Decimal(self.height_row * Decimal(1.8) + self.height_row / 2))
         plt.annotate(s, xy=xy, fontsize=6, color=text_color, fontweight=text_weight, rotation='vertical',
                      horizontalalignment='center', verticalalignment='center')
         # Fill code
         plt.text(0 + start_point, self.min_top_elev - Decimal(self.height_row * 5 + self.height_row / 2),
-                 self.nodes[index].descript['code'], fontsize=7.5, color=text_color, fontweight=text_weight,
+                 node.descript['code'], fontsize=7.5, color=text_color, fontweight=text_weight,
                  horizontalalignment='center', verticalalignment='center')
 
         # Node init
         if index == 0:
 
-            y1 = self.nodes[0].y1
-            elev1 = self.nodes[0].elev1
+            ymax = self._node_guitar(node, 'ymax')
+            y1 = self._arc_guitar(node, 'y1')
+            elev = self._node_guitar(node, 'elev')
+            elev1 = self._arc_guitar(node, 'elev1')
+            self._flag_missing(node.descript['code'], ymax, y1, elev, elev1)
 
             # Fill y_max
-            plt.annotate(' ' + '\n' + str(self.nodes[0].descript['ymax']) + '\n' + str(y1),
+            plt.annotate(' ' + '\n' + ymax + '\n' + y1,
                          xy=(Decimal(0 + start_point),
                              self.min_top_elev - Decimal(self.height_row * Decimal(2.60) + self.height_row / 2)),
                          fontsize=6,
@@ -644,7 +736,7 @@ class GwProfile:
                          rotation='vertical', horizontalalignment='center', verticalalignment='center')
 
             # Fill elevation
-            plt.annotate(' ' + '\n' + str(self.nodes[0].descript['elev']) + '\n' + str(elev1),
+            plt.annotate(' ' + '\n' + elev + '\n' + elev1,
                          xy=(Decimal(0 + start_point),
                              self.min_top_elev - Decimal(self.height_row * Decimal(3.40) + self.height_row / 2)),
                          fontsize=6,
@@ -652,7 +744,7 @@ class GwProfile:
                          rotation='vertical', horizontalalignment='center', verticalalignment='center')
 
             # Fill total length
-            plt.annotate(str(self.nodes[index].descript['total_distance']),
+            plt.annotate(str(node.descript['total_distance']),
                          xy=(Decimal(0 + start_point),
                              self.min_top_elev - Decimal(
                                  self.height_row * Decimal(4.20) + self.height_row / 2)),
@@ -663,19 +755,18 @@ class GwProfile:
         # Nodes between init and end
         elif index < self.n - 1:
 
-            # defining variables
-            y2_prev = self.nodes[index - 1].y2
-            elev2_prev = self.nodes[index - 1].elev2
-            y1 = self.nodes[index].y1
-            elev1 = self.nodes[index].elev1
-
-            if y2_prev in (None, 'None') or self.nodes[index].descript['ymax'] in (None, 'None') or y1 in (None, 'None')\
-                    or elev2_prev in (None, 'None') or self.nodes[index].descript['elev'] in (None, 'None') or elev1 in (None, 'None'):
-                self.none_values.append(self.nodes[index].descript['code'])
+            prev = self.nodes[index - 1]
+            y2_prev = self._arc_guitar(prev, 'y2')
+            y1 = self._arc_guitar(node, 'y1')
+            ymax = self._node_guitar(node, 'ymax')
+            elev2_prev = self._arc_guitar(prev, 'elev2')
+            elev1 = self._arc_guitar(node, 'elev1')
+            elev = self._node_guitar(node, 'elev')
+            self._flag_missing(node.descript['code'], y2_prev, ymax, y1, elev2_prev, elev, elev1)
 
             # Fill y_max
             plt.annotate(
-                str(y2_prev) + '\n' + str(self.nodes[index].descript['ymax']) + '\n' + str(y1),
+                y2_prev + '\n' + ymax + '\n' + y1,
                 xy=(Decimal(0 + start_point),
                     self.min_top_elev - Decimal(self.height_row * Decimal(2.60) + self.height_row / 2)),
                 fontsize=6,
@@ -684,7 +775,7 @@ class GwProfile:
 
             # Fill elevation
             plt.annotate(
-                str(elev2_prev) + '\n' + str(self.nodes[index].descript['elev']) + '\n' + str(elev1),
+                elev2_prev + '\n' + elev + '\n' + elev1,
                 xy=(Decimal(0 + start_point),
                     self.min_top_elev - Decimal(self.height_row * Decimal(3.40) + self.height_row / 2)),
                 fontsize=6,
@@ -692,7 +783,7 @@ class GwProfile:
                 rotation='vertical', horizontalalignment='center', verticalalignment='center')
 
             # Fill total length
-            plt.annotate(str(self.nodes[index].descript['total_distance']),
+            plt.annotate(str(node.descript['total_distance']),
                          xy=(Decimal(0 + start_point),
                          self.min_top_elev - Decimal(self.height_row * Decimal(4.20) + self.height_row / 2)),
                          fontsize=6,
@@ -701,9 +792,16 @@ class GwProfile:
         # Node end
         elif index == self.n - 1:
 
+            prev = self.nodes[index - 1]
+            y2_prev = self._arc_guitar(prev, 'y2')
+            ymax = self._node_guitar(node, 'ymax')
+            elev2_prev = self._arc_guitar(prev, 'elev2')
+            elev = self._node_guitar(node, 'elev')
+            self._flag_missing(node.descript['code'], y2_prev, ymax, elev2_prev, elev)
+
             # Fill y_max
             plt.annotate(
-                str(self.nodes[index - 1].y2) + '\n' + str(self.nodes[index].descript['ymax']),
+                y2_prev + '\n' + ymax,
                 xy=(Decimal(0 + start_point),
                     self.min_top_elev - Decimal(self.height_row * Decimal(2.60) + self.height_row / 2)),
                 fontsize=6,
@@ -712,7 +810,7 @@ class GwProfile:
 
             # Fill elevation
             plt.annotate(
-                str(self.nodes[index - 1].elev2) + '\n' + str(self.nodes[index].descript['elev']),
+                elev2_prev + '\n' + elev,
                 xy=(Decimal(0 + start_point),
                     self.min_top_elev - Decimal(self.height_row * Decimal(3.40) + self.height_row / 2)),
                 fontsize=6,
@@ -720,7 +818,7 @@ class GwProfile:
                 rotation='vertical', horizontalalignment='center', verticalalignment='center')
 
             # Fill total length
-            plt.annotate(str(self.nodes[index].descript['total_distance']),
+            plt.annotate(str(node.descript['total_distance']),
                          xy=(Decimal(0 + start_point),
                          self.min_top_elev - Decimal(self.height_row * Decimal(4.20) + self.height_row / 2)),
                          fontsize=6,
@@ -754,22 +852,24 @@ class GwProfile:
             text_color = self.profile_json['body']['data']['stylesheet']['guitar']['text']['color']
             text_weight = self.profile_json['body']['data']['stylesheet']['guitar']['text']['weight']
 
+            link = self.links[index]
+
             # Fill top_elevation
-            s = ' ' + '\n' + str(self.links[index].descript['top_elev']) + '\n' + ' '
+            s = ' ' + '\n' + self._terrain_guitar(link, 'top_elev') + '\n' + ' '
             xy = (Decimal(start_point), self.min_top_elev - Decimal(self.height_row * Decimal(1.8) + self.height_row / 2))
             plt.annotate(s, xy=xy, fontsize=6, color=text_color, fontweight=text_weight, rotation='vertical',
                          horizontalalignment='center', verticalalignment='center')
 
             # Fill code
             plt.text(0 + start_point, self.min_top_elev - Decimal(self.height_row * Decimal(5) + self.height_row / 2),
-                     self.links[index].descript['code'],
+                     link.descript['code'],
                      fontsize=7.5,
                      color=text_color, fontweight=text_weight,
                      horizontalalignment='center', verticalalignment='center')
 
             # Fill y_max
             plt.annotate(
-                str(self.links[index].descript['ymax']),
+                self._terrain_guitar(link, 'ymax'),
                 xy=(Decimal(0 + start_point),
                     self.min_top_elev - Decimal(self.height_row * Decimal(2.60) + self.height_row / 2)),
                 fontsize=6,
@@ -778,7 +878,7 @@ class GwProfile:
 
             # Fill elevation
             plt.annotate(
-                str(self.links[index].descript['elev']),
+                self._terrain_guitar(link, 'elev'),
                 xy=(Decimal(0 + start_point),
                     self.min_top_elev - Decimal(self.height_row * Decimal(3.40) + self.height_row / 2)),
                 fontsize=6,

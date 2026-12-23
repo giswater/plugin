@@ -9,7 +9,7 @@ from functools import partial
 import json
 from typing import Any, Dict, List, Optional
 
-from qgis.PyQt.QtCore import QDate, Qt, QModelIndex, QStringListModel
+from qgis.PyQt.QtCore import QDate, QItemSelection, QItemSelectionModel, QModelIndex, QStringListModel, Qt, QTimer
 from qgis.core import QgsExpression
 from qgis.PyQt.QtGui import QFont, QStandardItem, QStandardItemModel
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QActionGroup, QCheckBox,
@@ -892,7 +892,7 @@ class AddNewLot:
         if user_info:
             role = user_info[0]
             org_id = user_info[1]
-            if role not in ('role_cm_admin'):
+            if role not in ('role_addon_cm_admin'):
                 if org_id is not None:
                     where_clause = f" WHERE campaign_name IN (SELECT name FROM cm.om_campaign WHERE organization_id = {org_id})"
 
@@ -927,7 +927,7 @@ class AddNewLot:
         if user_info:
             role = user_info[0]
             org_id = user_info[1]
-            if role not in ('role_cm_admin'):
+            if role not in ('role_addon_cm_admin'):
                 if org_id is not None:
                     filters.append(f"campaign_name IN (SELECT name FROM cm.om_campaign WHERE organization_id = {org_id})")
 
@@ -1214,7 +1214,7 @@ class AddNewLot:
         sql = "SELECT team_id AS id, teamname AS idval FROM cm.cat_team"
 
         # Check if user is superadmin
-        if self.user_data["role"] == "role_cm_admin":
+        if self.user_data["role"] == "role_addon_cm_admin":
 
             # Create list of tables
             tables = ["cat_organization", "cat_team", "cat_user"]
@@ -1379,6 +1379,8 @@ class AddNewLot:
         dlg = self.dlg_resources_man
         if not hasattr(dlg, 'tbl_campaign'):
             return
+        # Corner "select all" and Ctrl+A hit every row, including ones hidden by the filter.
+        self._install_visible_select_all(dlg.tbl_campaign)
         organization_id = 3
 
         sql_users = (
@@ -1491,9 +1493,67 @@ class AddNewLot:
         item_u.setFont(font)
         combo_c.setFont(font)
 
+    def _install_visible_select_all(self, table):
+        """Corner button and Ctrl+A must not select rows hidden by the filter."""
+        if getattr(table, "_visible_select_connected", False):
+            return
+        selection = table.selectionModel()
+        if selection is None:
+            return
+        selection.selectionChanged.connect(partial(self._strip_hidden_from_selection, table))
+        table._visible_select_connected = True
+
+    def _visible_selected_rows(self, table):
+        selection = table.selectionModel()
+        if selection is None:
+            return []
+        return [idx for idx in selection.selectedRows() if not table.isRowHidden(idx.row())]
+
+    def _strip_hidden_from_selection(self, table, *_args):
+        """selectAll() includes hidden rows. Drop them after the selection signal returns."""
+        if not getattr(table, "_campaign_filter_hides_rows", False):
+            return
+        if getattr(table, "_stripping_hidden_selection", False):
+            return
+        if getattr(table, "_strip_hidden_queued", False):
+            return
+        table._strip_hidden_queued = True
+        QTimer.singleShot(0, partial(self._strip_hidden_rows_now, table))
+
+    def _strip_hidden_rows_now(self, table):
+        table._strip_hidden_queued = False
+        if not getattr(table, "_campaign_filter_hides_rows", False):
+            return
+        try:
+            selection = table.selectionModel()
+        except RuntimeError:
+            return
+        model = table.model()
+        if selection is None or model is None or model.columnCount() == 0:
+            return
+        hidden = QItemSelection()
+        last_col = model.columnCount() - 1
+        parent = QModelIndex()
+        for row in range(table.rowCount()):
+            if table.isRowHidden(row) and selection.isRowSelected(row, parent):
+                hidden.select(model.index(row, 0), model.index(row, last_col))
+        if not hidden.indexes():
+            return
+        table._stripping_hidden_selection = True
+        try:
+            selection.blockSignals(True)
+            selection.select(
+                hidden,
+                QItemSelectionModel.SelectionFlag.Deselect | QItemSelectionModel.SelectionFlag.Rows,
+            )
+        finally:
+            selection.blockSignals(False)
+            table._stripping_hidden_selection = False
+
     def _filter_campaign_selector_table(self, dlg):
         """Show/hide rows based on cmb_user and cmb_campaign filter."""
         tbl = dlg.tbl_campaign
+        any_hidden = False
         filter_user = tools_qt.get_combo_value(dlg, dlg.cmb_user, 1)
         if filter_user in (None, "", -1, "-1"):
             nf = None
@@ -1508,7 +1568,12 @@ class AddNewLot:
                 row_campaign is not None
                 and str(row_campaign) == str(filter_campaign)
             )
-            tbl.setRowHidden(row_idx, not (match_user and match_campaign))
+            hidden = not (match_user and match_campaign)
+            tbl.setRowHidden(row_idx, hidden)
+            if hidden:
+                any_hidden = True
+        tbl._campaign_filter_hides_rows = any_hidden
+        self._strip_hidden_from_selection(tbl)
 
     def _add_campaign_selector_row(self, dlg, user_rows, campaign_rows):
         """Append a new row; user from cmb_user (text), campaign from cmb_campaign if set.
@@ -1539,10 +1604,11 @@ class AddNewLot:
         self._filter_campaign_selector_table(dlg)
 
     def _delete_campaign_selector_rows(self, dlg):
-        """Remove selected rows from tbl_campaign."""
+        """Remove selected visible rows from tbl_campaign. Hidden rows stay."""
         tbl = dlg.tbl_campaign
         originals = getattr(dlg, '_selector_row_originals', [])
-        for idx in sorted(tbl.selectionModel().selectedRows(), key=lambda i: i.row(), reverse=True):
+        selected = self._visible_selected_rows(tbl)
+        for idx in sorted(selected, key=lambda i: i.row(), reverse=True):
             row = idx.row()
             if row < len(originals):
                 dlg._selector_row_originals.pop(row)
@@ -1663,7 +1729,7 @@ class AddNewLot:
         # Build sql filtering by team name and organization
         if team_name and team_name.strip():
             # Filter by team name
-            if self.user_data["role"] != "role_cm_admin":
+            if self.user_data["role"] != "role_addon_cm_admin":
                 # For non-admin users, also filter by organization
                 sql_filter = f"WHERE ct.teamname ILIKE '%{team_name}%' AND co.organization_id = {self.user_data['org_id']}"
             else:
@@ -1671,7 +1737,7 @@ class AddNewLot:
                 sql_filter = f"WHERE ct.teamname ILIKE '%{team_name}%'"
         else:
             # No team name filter - show all teams for admin, or organization teams for non-admin
-            if self.user_data["role"] != "role_cm_admin":
+            if self.user_data["role"] != "role_addon_cm_admin":
                 sql_filter = f"WHERE co.organization_id = {self.user_data['org_id']}"
             else:
                 sql_filter = None  # Show all teams for admin
@@ -1692,7 +1758,7 @@ class AddNewLot:
             sql_filter = f"WHERE (ct.team_id = {team_id} OR cu.team_id IS NULL)"
         else:
             # Show all users (including those without teams) for the current organization
-            if self.user_data["role"] != "role_cm_admin":
+            if self.user_data["role"] != "role_addon_cm_admin":
                 # For non-admin users, show users from their organization's teams or users without teams
                 sql_filter = f"WHERE (ct.team_id = any(SELECT team_id FROM cm.cat_team WHERE organization_id = {self.user_data['org_id']}) OR cu.team_id IS NULL)"
             else:
@@ -1969,7 +2035,7 @@ class AddNewLot:
             return
 
         # Refresh table according to role and tablename
-        if self.user_data["role"] == "role_cm_admin":
+        if self.user_data["role"] == "role_addon_cm_admin":
             self._populate_resource_tableview(tablename)
         else:
             if tablename == "cat_team":
@@ -2024,7 +2090,7 @@ class AddNewLot:
                 tools_qgis.show_warning(msg, msg_params=msg_params)
 
             # Chek user role
-            if self.user_data["role"] == "role_cm_admin":
+            if self.user_data["role"] == "role_addon_cm_admin":
                 # Reload table without filtering
                 self._populate_resource_tableview(tablename)
             else:
@@ -2156,7 +2222,7 @@ def upsert_team(**kwargs: Any):
 
     # Set default values automatically
     org_id = this.user_data['org_id']  # Current user's organization
-    role_id = "role_cm_field"  # Default role
+    role_id = "role_addon_cm_field"  # Default role
 
     # Set default values if empty
     if not descript or not descript.strip():
@@ -2202,7 +2268,7 @@ def upsert_team(**kwargs: Any):
     tools_gw.close_dialog(dlg)
 
     # Chek user role
-    if this.user_data["role"] == "role_cm_admin":
+    if this.user_data["role"] == "role_addon_cm_admin":
         # Reload table without filtering
         this._populate_resource_tableview("cat_team")
     else:

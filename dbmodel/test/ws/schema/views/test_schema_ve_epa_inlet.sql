@@ -54,7 +54,7 @@ SELECT col_type_is('ve_epa_inlet', 'source_pattern_id', 'varchar(16)', 'Column s
 SELECT col_type_is('ve_epa_inlet', 'demand', 'numeric(12,6)', 'Column demand should be numeric(12,6)');
 SELECT col_type_is('ve_epa_inlet', 'demand_pattern_id', 'varchar(16)', 'Column demand_pattern_id should be varchar(16)');
 SELECT col_type_is('ve_epa_inlet', 'emitter_coeff', 'float8', 'Column emitter_coeff should be float8');
-SELECT col_type_is('ve_epa_inlet', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('ve_epa_inlet', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('ve_epa_inlet', 'demandmax', 'numeric', 'Column demandmax should be numeric');
 SELECT col_type_is('ve_epa_inlet', 'demandmin', 'numeric', 'Column demandmin should be numeric');
 SELECT col_type_is('ve_epa_inlet', 'demandavg', 'numeric(12,2)', 'Column demandavg should be numeric(12,2)');

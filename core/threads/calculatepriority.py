@@ -555,6 +555,16 @@ class GwCalculatePriority(GwTask):
         )
         return msg.format(qtd=obj["qtd"], list=", ".join(map(str, sorted(obj["set"]))))
 
+    def _longevity_weight_used(self):
+        """True when either WM iteration gives longevity a non-zero weight."""
+        used = 0.0
+        for key in ("longevity_1", "longevity_2"):
+            try:
+                used += abs(float((self.config_engine or {}).get(key) or 0))
+            except (TypeError, ValueError):
+                continue
+        return used > 0
+
     def _invalid_material_report(self, obj):
         """ Build report text for assets with invalid material (ARC pipes / NODE nodes). """
         if not obj["qtd"]:
@@ -827,8 +837,11 @@ class GwCalculatePriority(GwTask):
             "select max(date_part('year', date)) from am.leaks", is_admin=True, is_thread=True
         )
 
-        if not rows:
-            return
+        if not rows or rows[0] is None:
+            title = "Task canceled:"
+            msg = "No leak records found."
+            self._emit_report(tools_qt.tr(title), tools_qt.tr(msg))
+            return False
 
         last_leak_year = rows[0]
 
@@ -1593,10 +1606,7 @@ class GwCalculatePriority(GwTask):
             is_thread=True
         )
 
-        if not rows:
-            return
-
-        nrw = {row["dma_id"]: row["nrw_m3kmd"] for row in rows}
+        nrw = {row["dma_id"]: row["nrw_m3kmd"] for row in (rows or [])}
 
         if self.isCanceled():
             self._emit_report(self.msg_task_canceled)
@@ -2524,7 +2534,11 @@ class GwCalculatePriority(GwTask):
                     self._node_summary(nodes, arc_assets=arc_assets),
                     *ivi_reports,
                     self._invalid_nodecat_id_report(invalid_nodecat_id),
-                    self._invalid_material_report(invalid_material),
+                    (
+                        self._invalid_material_report(invalid_material)
+                        if self._longevity_weight_used()
+                        else None
+                    ),
                 ],
             )
         )

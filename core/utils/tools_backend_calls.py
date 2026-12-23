@@ -13,7 +13,9 @@ import webbrowser
 from functools import partial
 from qgis.PyQt.QtCore import QDate, QRegularExpression, Qt
 from qgis.PyQt.QtGui import QStandardItemModel
-from qgis.PyQt.QtWidgets import QComboBox, QDateEdit, QLineEdit, QTableView, QWidget, QDoubleSpinBox, QSpinBox, QMenu
+from qgis.PyQt.QtWidgets import (
+    QComboBox, QDateEdit, QLineEdit, QTableView, QWidget, QDoubleSpinBox, QSpinBox, QMenu, QHeaderView,
+)
 from qgis.core import QgsEditorWidgetSetup, QgsFieldConstraints, QgsLayerTreeLayer, QgsVectorLayer
 from qgis.gui import QgsDateTimeEdit
 
@@ -246,19 +248,9 @@ def open_cmms_visit(**kwargs):
 
 
 def open_cmms_attachment(**kwargs):
-    """ Open the CMMS attachment selected in the table. """
+    """ Open the file of the CMMS attachment selected in the table. """
 
-    cmms.open_attachment(kwargs['qtable'])
-
-
-def open_cmms_attachment_file(**kwargs):
-    """ Open the path shown in the CMMS attachment dialog with the OS default program. """
-
-    dialog = kwargs['dialog']
-    path = tools_qt.get_text(dialog, 'tab_none_path', return_string_null=False)
-    status, message = tools_os.open_file(path)
-    if status is False and message is not None:
-        tools_qgis.show_warning(message, parameter=path, dialog=dialog)
+    cmms.open_attachment(kwargs['qtable'], kwargs.get('dialog'))
 
 
 def manage_document(doc_id, **kwargs):
@@ -461,7 +453,8 @@ def filter_table(**kwargs):
         tools_gw.add_tableview_header(qtable, fields, headers)
         tools_gw.fill_tableview_rows(qtable, fields)
         tools_gw.set_tablemodel_config(dialog, qtable, linkedobject, Qt.SortOrder.DescendingOrder)
-        tools_qt.set_tableview_config(qtable)
+        # filter_table runs after the tab is filled. The default ResizeToContents locks column widths.
+        tools_qt.set_tableview_config(qtable, section_resize_mode=QHeaderView.ResizeMode.Interactive)
 
     return complet_list
 

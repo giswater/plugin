@@ -43,7 +43,7 @@ SELECT col_type_is('ve_inp_netgully', 'custom_elev', 'numeric(12,3)', 'Column cu
 SELECT col_type_is('ve_inp_netgully', 'sys_elev', 'numeric(12,3)', 'Column sys_elev should be numeric(12,3)');
 SELECT col_type_is('ve_inp_netgully', 'node_type', 'text', 'Column node_type should be text');
 SELECT col_type_is('ve_inp_netgully', 'nodecat_id', 'varchar(30)', 'Column nodecat_id should be varchar(30)');
-SELECT col_type_is('ve_inp_netgully', 'gullycat_id', 'varchar(18)', 'Column gullycat_id should be varchar(18)');
+SELECT col_type_is('ve_inp_netgully', 'gullycat_id', 'varchar(30)', 'Column gullycat_id should be varchar(30)');
 SELECT col_type_is('ve_inp_netgully', 'grate_width', 'numeric(12,3)', 'Column grate_width should be numeric(12,3)');
 SELECT col_type_is('ve_inp_netgully', 'grate_length', 'numeric(12,3)', 'Column grate_length should be numeric(12,3)');
 SELECT col_type_is('ve_inp_netgully', 'sector_id', 'int4', 'Column sector_id should be int4');

@@ -1,0 +1,4 @@
+- Add `v_ui_feature_edit_request`, joining `feature_edit_request` to `ve_node`, `ve_arc`, `ve_connec`, `ve_link` and `ve_gully`, including `review_changes` (#982).
+- Split the state filter in `vf_connec`, `vf_gully` and `vf_link` so the feature `state` column is not wrapped in `COALESCE` (#1008).
+- Widen ud EPA `result_id` from `varchar(30)` to `varchar(50)` on the SWMM `rpt_*` summary tables and their `archived_rpt_*` copies, through `gw_fct_admin_widen_columns` with `onBlocked` `raise` (#1023).
+- Widen ud foreign key columns narrower than the key they reference, with `onBlocked` `skip`: `cat_arc.shape`, `cat_link.shape`, `man_netgully.gullycat_id`, `arc.arc_type` and `soilcat_id` on `arc`, `node` and `gully` to `varchar(30)`; `cat_gully.brand_id` / `model_id` to `varchar(50)` (#1023).

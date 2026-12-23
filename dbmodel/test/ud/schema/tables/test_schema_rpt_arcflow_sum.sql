@@ -30,7 +30,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('rpt_arcflow_sum', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('rpt_arcflow_sum', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('rpt_arcflow_sum', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('rpt_arcflow_sum', 'arc_id', 'varchar(50)', 'Column arc_id should be varchar(50)');
 SELECT col_type_is('rpt_arcflow_sum', 'arc_type', 'varchar(18)', 'Column arc_type should be varchar(18)');
 SELECT col_type_is('rpt_arcflow_sum', 'max_flow', 'numeric(12,4)', 'Column max_flow should be numeric(12,4)');

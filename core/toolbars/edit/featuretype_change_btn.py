@@ -8,7 +8,7 @@ or (at your option) any later version.
 from functools import partial
 
 from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtWidgets import QMenu, QAction, QActionGroup, QGridLayout
+from qgis.PyQt.QtWidgets import QMenu, QAction, QActionGroup, QGridLayout, QComboBox, QSizePolicy
 from qgis.core import QgsFeatureRequest
 
 from ..maptool import GwMaptool
@@ -16,7 +16,7 @@ from ...shared.catalog import GwCatalog
 from ...shared.info import GwInfo
 from ...ui.ui_manager import GwFeatureTypeChangeUi
 from ...utils import tools_gw
-from ....libs import tools_qgis, tools_qt
+from ....libs import tools_qgis, tools_qt, tools_db
 from .... import global_vars
 
 
@@ -170,6 +170,8 @@ class GwFeatureTypeChangeButton(GwMaptool):
         feature = f'"tableName":"{self.tablename}", "id":"{self.feature_id}"'
         body = tools_gw.create_body(feature=feature)
         json_result = tools_gw.execute_procedure('gw_fct_getchangefeaturetype', body)
+        if not json_result or not json_result.get('body'):
+            return
         self.dlg_change = GwFeatureTypeChangeUi(self)
         tools_gw.load_settings(self.dlg_change)
         self._manage_dlg_widgets(self.dlg_change, json_result)
@@ -181,6 +183,7 @@ class GwFeatureTypeChangeButton(GwMaptool):
         layout_orientations = {}
         old_widget_pos = 0
         fields_widgets = []
+        current_featurecat = None
 
         # Retrieve layout orientations from the JSON response if provided
         for layout_name, layout_info in complet_result['body']['form']['layouts'].items():
@@ -188,14 +191,27 @@ class GwFeatureTypeChangeButton(GwMaptool):
             if orientation:
                 layout_orientations[layout_name] = orientation
 
+        for field in complet_result['body']['data']['fields']:
+            if field.get('columnname') == 'feature_type_new':
+                current_featurecat = field.get('value') or field.get('selectedId')
+                break
+
         # Create widgets first so label width can fit the longest translated text
         for field in complet_result['body']['data']['fields']:
             # Skip hidden fields based on conditions
             if field.get('hidden'):
                 continue
 
+            # Catalog id is replaced below by the same editable combo Replace feature uses.
+            if field['columnname'] == 'featurecat_id':
+                field['widgettype'] = 'text'
+
             # Create label and widget
             label, widget = tools_gw.set_widgets(dialog, complet_result, field, self.tablename, self)
+            if field['columnname'] == 'featurecat_id' and widget is not None:
+                widget = _as_catalog_combo(
+                    dialog, widget, self, current_featurecat, field.get('value')
+                )
             if widget is None:
                 continue
 
@@ -286,6 +302,10 @@ def btn_accept_featuretype_change(**kwargs):
     project_type = tools_gw.get_project_type()
     feature_type_new = tools_qt.get_combo_value(dialog, "tab_none_feature_type_new", 1)
     featurecat_id = tools_qt.get_widget_value(dialog, "tab_none_featurecat_id")
+    if featurecat_id in (None, -1, '-1', '', 'None'):
+        featurecat_id = 'null'
+    else:
+        featurecat_id = str(featurecat_id)
 
     if featurecat_id.startswith('(') and featurecat_id.endswith(')'):
         msg = "Error replacing feature. Chose a valid catalog."
@@ -402,6 +422,8 @@ def cmb_new_featuretype_selection_changed(**kwargs):
 
     # Execute function to get additional data for fluid, location, category, and function types
     json_result = tools_gw.execute_procedure("gw_fct_getchangefeaturetype", body)
+    if not json_result or not json_result.get('body'):
+        return
 
     for field in json_result['body']['data']['fields']:
         widgetcontrols = field.get('widgetcontrols')
@@ -411,6 +433,12 @@ def cmb_new_featuretype_selection_changed(**kwargs):
         if field.get('hidden') or (
             widgetcontrols and widgetcontrols.get('hiddenWhenNull') and field.get('value') in (None, '')
         ) or field['columnname'] not in reload_fields:
+            continue
+
+        if field['columnname'] == 'featurecat_id':
+            widget = tools_qt.get_widget(dialog, field['widgetname'])
+            if widget is not None:
+                _fill_catalog_combo(widget, class_obj, feature_type_new)
             continue
 
         if field['widgettype'] == 'combo':
@@ -428,4 +456,58 @@ def cmb_new_featuretype_selection_changed(**kwargs):
                     tools_qt.set_widget_text(dialog, widget, field['value'])
                     continue
             tools_qt.set_widget_text(dialog, widget, f"({field['value']})")
+
+
+def _as_catalog_combo(dialog, widget, class_obj, feature_type_new, current_id):
+    """Swap the generated catalog widget for the Replace feature combo."""
+
+    combo = QComboBox(dialog)
+    combo.setEditable(True)
+    combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+    combo.setObjectName(widget.objectName())
+    widget.setObjectName(f"{widget.objectName()}_unused")
+    widget.hide()
+    widget.deleteLater()
+    _fill_catalog_combo(combo, class_obj, feature_type_new, current_id)
+    return combo
+
+
+def _fill_catalog_combo(combo, class_obj, feature_type_new, current_id=None):
+    """Same fill as feature_replace_btn._edit_change_elem_type_get_value. Column is *_type (renamed in 4.0)."""
+
+    rows = None
+    feature_type_new = '' if feature_type_new is None else str(feature_type_new)
+    if feature_type_new not in ('', 'null', 'None'):
+        safe_type = feature_type_new.replace("'", "''")
+        col = f"{class_obj.feature_type}_type"
+        project_type = class_obj.project_type or tools_gw.get_project_type()
+        if project_type == 'ws':
+            sql = (
+                f"SELECT DISTINCT(id), id as idval "
+                f"FROM {class_obj.cat_table} "
+                f"WHERE {col} = '{safe_type}' AND (active IS TRUE OR active IS NULL) "
+                f"ORDER BY id"
+            )
+        else:
+            sql = (
+                f"SELECT DISTINCT(id), id as idval "
+                f"FROM {class_obj.cat_table} "
+                f"WHERE {col} = '{safe_type}' OR {col} IS NULL "
+                f"AND (active IS TRUE OR active IS NULL) "
+                f"ORDER BY id"
+            )
+        rows = tools_db.get_rows(sql) or None
+
+    tools_qt.fill_combo_values(combo, rows)
+    picked = False
+    if current_id not in (None, '', 'null', 'None'):
+        picked = tools_qt.set_combo_value(combo, current_id, 0, add_new=False)
+    if not picked and feature_type_new not in ('', 'null', 'None'):
+        default_row = tools_gw.get_config_value(
+            f"feat_{feature_type_new.lower()}_vdefault", log_info=False
+        )
+        if default_row and default_row[0]:
+            tools_qt.set_combo_value(combo, default_row[0], 0, add_new=False)
+    tools_qt.set_autocompleter(combo)
+    tools_gw.attach_combo_popup_search(combo)
 

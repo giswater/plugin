@@ -12,7 +12,7 @@ from qgis.PyQt.QtCore import Qt, QDate
 
 from ..maptool import GwMaptool
 from ...ui.ui_manager import GwArcFusionUi, GwPsectorUi
-from ...utils import tools_gw
+from ...utils import tools_audit, tools_gw
 from ....libs import tools_qt, tools_db, tools_qgis, tools_os
 
 
@@ -29,6 +29,7 @@ class GwArcFusionButton(GwMaptool):
 
     def activate(self):
 
+        tools_audit.trace('arc_fusion')
         # Check button
         if hasattr(self.action, "setChecked"):
             self.action.setChecked(True)
@@ -64,12 +65,15 @@ class GwArcFusionButton(GwMaptool):
             tools_qgis.show_warning(msg, parameter="'Catalog id'", dialog=self.dlg_fusion)
             return
         asset_id = tools_qt.get_text(self.dlg_fusion, self.dlg_fusion.txt_new_asset)
+        sys_code = tools_qt.get_text(self.dlg_fusion, self.dlg_fusion.txt_new_syscode)
 
         # Build diff fields warning message
         catalog_arc1 = tools_qt.get_text(self.dlg_fusion, self.dlg_fusion.txt_arc1cat)
         catalog_arc2 = tools_qt.get_text(self.dlg_fusion, self.dlg_fusion.txt_arc2cat)
         asset_arc1 = tools_qt.get_text(self.dlg_fusion, self.dlg_fusion.txt_arc1asset)
         asset_arc2 = tools_qt.get_text(self.dlg_fusion, self.dlg_fusion.txt_arc2asset)
+        sys_code_arc1 = tools_qt.get_text(self.dlg_fusion, self.dlg_fusion.txt_arc1syscode)
+        sys_code_arc2 = tools_qt.get_text(self.dlg_fusion, self.dlg_fusion.txt_arc2syscode)
         diff_fields = []
         if catalog_arc1 != catalog_arc2:
             txt = ("Catalog:\n"
@@ -87,6 +91,15 @@ class GwArcFusionButton(GwMaptool):
             )
             if asset_arc1 != asset_id and asset_arc2 != asset_id:
                 txt += f"\n  SELECTED: {asset_id}"
+            diff_fields.append(txt)
+
+        if sys_code_arc1 != sys_code_arc2:
+            txt = ("Sys code:\n"
+                f"  Arc 1: {'None' if sys_code_arc1 == 'null' else sys_code_arc1} {'(SELECTED)' if sys_code_arc1 == sys_code else ''}\n"
+                f"  Arc 2: {'None' if sys_code_arc2 == 'null' else sys_code_arc2} {'(SELECTED)' if sys_code_arc2 == sys_code else ''}"
+            )
+            if sys_code_arc1 != sys_code and sys_code_arc2 != sys_code:
+                txt += f"\n  SELECTED: {sys_code}"
             diff_fields.append(txt)
 
         if diff_fields:
@@ -127,6 +140,10 @@ class GwArcFusionButton(GwMaptool):
             extras += f', "arccat_id":"{catalog}"'
         if asset_id not in (None, 'null', ''):
             extras += f', "asset_id":"{asset_id}"'
+        if sys_code not in (None, 'null', ''):
+            extras += f', "sys_code":"{sys_code}"'
+        else:
+            extras += ', "sys_code": null'
         body = tools_gw.create_body(feature=feature_id, extras=extras)
         # Execute SQL function and show result to the user
         complet_result = tools_gw.execute_procedure('gw_fct_setarcfusion', body)
@@ -257,6 +274,8 @@ class GwArcFusionButton(GwMaptool):
         # Set read only to some widgets
         self.dlg_fusion.txt_arc1asset.setReadOnly(True)
         self.dlg_fusion.txt_arc2asset.setReadOnly(True)
+        self.dlg_fusion.txt_arc1syscode.setReadOnly(True)
+        self.dlg_fusion.txt_arc2syscode.setReadOnly(True)
 
         # Build catalog and asset widgets
         if not self._build_catalog_asset_widgets():
@@ -279,26 +298,30 @@ class GwArcFusionButton(GwMaptool):
     def _build_catalog_asset_widgets(self):
         """ Build catalog and asset widgets """
 
-        # Get arc catalogs
-        sql = "SELECT id, id as idval FROM cat_arc"
+        # Same filter as the arc insert form: inactive catalogs are not assignable
+        sql = "SELECT id, id as idval FROM cat_arc WHERE id IS NOT NULL AND active IS TRUE"
         rows = tools_db.get_rows(sql)
         tools_qt.fill_combo_values(self.dlg_fusion.cmb_new_cat, rows)
         tools_qt.set_autocompleter(self.dlg_fusion.cmb_new_cat)
 
         sql = f"""
-            SELECT arccat_id::text 
-            FROM ve_arc 
+            SELECT arccat_id::text
+            FROM ve_arc
             WHERE node_1 = {self.node_id} OR node_2 = {self.node_id}
-            GROUP BY arccat_id 
+            GROUP BY arccat_id
             HAVING COUNT(*) = 2
             LIMIT 1
         """
         row = tools_db.get_row(sql)
-        if row:
+        if row and self.dlg_fusion.cmb_new_cat.findText(str(row[0])) != -1:
             tools_qt.set_selected_item(self.dlg_fusion, self.dlg_fusion.cmb_new_cat, row[0])
+        elif row:
+            # Shared catalog is inactive. set_selected_item would fall back to index 0
+            # and fuse onto a different catalog with no warning (both arcs share the same id).
+            self.dlg_fusion.cmb_new_cat.setCurrentIndex(-1)
 
         # Get linked arcs to the selected node
-        sql = f"SELECT arc_id, arccat_id, asset_id FROM ve_arc WHERE node_1 = {self.node_id} OR node_2 = {self.node_id}"
+        sql = f"SELECT arc_id, arccat_id, asset_id, sys_code FROM ve_arc WHERE node_1 = {self.node_id} OR node_2 = {self.node_id}"
         rows = tools_db.get_rows(sql)
         if not rows or len(rows) != 2:
             msg = "The selected node should have exactly two linked arcs."
@@ -309,8 +332,12 @@ class GwArcFusionButton(GwMaptool):
             tools_qt.set_widget_text(self.dlg_fusion, "txt_arc2cat", rows[1][1])
             tools_qt.set_widget_text(self.dlg_fusion, "txt_arc1asset", rows[0][2])
             tools_qt.set_widget_text(self.dlg_fusion, "txt_arc2asset", rows[1][2])
+            tools_qt.set_widget_text(self.dlg_fusion, "txt_arc1syscode", rows[0][3])
+            tools_qt.set_widget_text(self.dlg_fusion, "txt_arc2syscode", rows[1][3])
             tools_qt.set_stylesheet(self.dlg_fusion.txt_arc1asset, style="background: rgb(242, 242, 242); color: rgb(110, 110, 110)")
             tools_qt.set_stylesheet(self.dlg_fusion.txt_arc2asset, style="background: rgb(242, 242, 242); color: rgb(110, 110, 110)")
+            tools_qt.set_stylesheet(self.dlg_fusion.txt_arc1syscode, style="background: rgb(242, 242, 242); color: rgb(110, 110, 110)")
+            tools_qt.set_stylesheet(self.dlg_fusion.txt_arc2syscode, style="background: rgb(242, 242, 242); color: rgb(110, 110, 110)")
         return True
 
     def _manage_nodeaction(self, index):

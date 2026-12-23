@@ -28,8 +28,8 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('plan_price_compost', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('plan_price_compost', 'compost_id', 'varchar(16)', 'Column compost_id should be varchar(16)');
-SELECT col_type_is('plan_price_compost', 'simple_id', 'varchar(16)', 'Column simple_id should be varchar(16)');
+SELECT col_type_is('plan_price_compost', 'compost_id', 'varchar(30)', 'Column compost_id should be varchar(30)');
+SELECT col_type_is('plan_price_compost', 'simple_id', 'varchar(30)', 'Column simple_id should be varchar(30)');
 SELECT col_type_is('plan_price_compost', 'value', 'numeric(16,4)', 'Column value should be numeric(16,4)');
 
 -- Check foreign keys

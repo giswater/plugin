@@ -917,10 +917,12 @@ class TestMultilangSeedSql(unittest.TestCase):
         self.assertTrue(baseline_needs_reseed(sql_root, "stale-fingerprint"))
 
 
-    def test_view_functions_ddl_drops_before_create(self):
+    def test_view_functions_ddl_replaces_views_in_place(self):
         ddl = multilang_view_functions_ddl()
-        self.assertIn("DROP VIEW IF EXISTS", ddl)
-        self.assertIn("CREATE VIEW", ddl)
+        self.assertNotIn("DROP VIEW", ddl)
+        self.assertIn("CREATE OR REPLACE VIEW", ddl)
+        self.assertIn("gw_fct_multilang_user_lang", ddl)
+        self.assertIn("parent_schemas", ddl)
         self.assertIn("gw_fct_admin_manage_multilang_views", ddl)
         self.assertIn("COALESCE(ml.al, t.alias)", ddl)
         self.assertIn("COALESCE(ml.tt, t.idval)", ddl)

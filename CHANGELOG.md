@@ -9,12 +9,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Replace feature works on links. The old link becomes obsolete and the new one keeps its geometry, ends, mapzones and common addfields; the connec or gully stays connected and open psectors point to the new link.
+
+## [4.19.0] - 2026-12-22
+
+### Added
+
+- Activity trace when the audit addon is installed: entered flows and a fixed list of `gw_fct_*` calls go to `audit.activity` (48 h), every `gw_fct_*` failure to `audit.error` (7 days), and a trigger rolls both up per user and day into `audit.activity_user` (#987).
+- Activity rows carry a session id, the plugin version and the tool that was open. Allowlisted calls and `audit.error` keep the feature id and the ids those calls send (`action_mode`, `psectorId`, `psector_id`, `dscenario_id`, `mincutId`, `mapzoneId`, …) (#987).
+- Review manager (Utils managers) lists proposed feature changes from `feature_edit_request` and opens each one with the current value next to the proposed widget. Accept writes the edited values through the child view and stores them in `review_changes`; reject only stores the annotation. Pending reviews show Current | Proposed; accepted reviews show Proposed | Applied (#982).
+- Store exploitation, municipality, psector and dscenario selectors in EPA result network stats.
+- Arc fusion lets you pick `sys_code` the same way as `asset_id`. Arc divide asks whether to keep `asset_id` and `sys_code` on the two new arcs.
+
+### Fixed
+
+- A Go2EPA result name of 31–50 characters fits the child result tables. `result_id` on `rpt_*`, the rpt selectors, `temp_arc`, `temp_node` and `archived_rpt_*` is `varchar(50)` (`archived_rpt_inp_pattern_value` was `varchar(16)`). `anl_*` stays `varchar(16)` (#1023).
+- Foreign key columns are as wide as the key they reference. Price ids (`plan_price.id`, `pricecat_id`, `plan_price_compost`, `plan_psector_x_other.price_id`, `plan_reh_result_*.pcompost_id` and every `*_cost` column on the catalogs) are `varchar(30)` like the catalog ids that `gw_fct_import_catalog` and `gw_fct_import_dbprices` write into them. Also widened: `soilcat_id`, `plan_arc_x_pavement.pavcat_id`, `cat_arc.shape` / `cat_link.shape`, `arc.arc_type`, `cat_connec.connec_type`, `man_netgully.gullycat_id`, `plan_reh_result_arc.arc_type`, `element.workcat_id(_end)`, `doc_x_workcat.workcat_id` and `doc_x_visit.visit_id` (`int8`). Brand and model are `varchar(50)` in ud as in ws. New `gw_fct_admin_widen_columns` (3590) does the widening for every 4.19.0 patch (#1023).
+- Publication decodes `state` from the full `value_state` catalog, so planified rows keep `state_name` and a `sys_domain` entry when the form query hides that state. `state_type` stays its own domain. Column descriptions cover inventory state, lengths (`COALESCE(custom_length, gis_length)` in metres), `sys_type` / `arc_type`, `is_operative`, mapzone ids and valve `closed` / `broken` (#1003).
+- Feature catalog fields (`nodecat_id`, `arccat_id`, `conneccat_id`, `gullycat_id`, `gullycat2_id`, `linkcat_id`) are filtered combos. Typing a catalog id that is not in the list no longer saves.
+- Toolbox groups come from `sys_role`. `gw_fct_gettoolbox` no longer runs one query per role, and `sys_role_check` is dropped so a new role only needs a row in `sys_role`.
+- EPA selector loads result layers by `sys_table` context, so UD compare layers are not added when compare is empty.
+- Double-click on a CMMS attachment opens the file instead of the attachment dialog (#1004).
+- A feature-info tab that shares an `orderby` is inserted beside that tab, and every later tab shifts by one, instead of being pushed to the end.
+- Replace feature `Keep asset id` now honours the checkbox. Unchecked, the new feature does not receive the old `asset_id`.
+- Upgrade from 4.17.x restores WS `om_state` / `conserv_state` foreign keys and form combos, and rebuilds AM schemas that 4.18.0 stamped without applying the 4.17.0 / 4.17.1 tables (`ud_arc_input`, `ws_arc_input`). (#1037)
+- Upgrades keep the `gw_trg_edit_controls` triggers, and schemas that lost them in an earlier upgrade get them back. Without them, features with a `lock_level` could be edited or deleted and mapzones 0 and -1 were not protected.
+- Deleting a psector no longer runs `ALTER TABLE arc DISABLE TRIGGER`. It sets `edit_disable_arc_fkarray` and the arc FK check is skipped while the flag is true (#1007).
+- `xyz_date` is saved on insert and update: node and connec in WS, connec and gully in UD (#1005).
+- Replace feature keeps mapzone `nodeParent` and the EPA values in sync for node types whose id is not the feature class, such as custom meters (#1013).
+- Clearing `ymax` on a UD node keeps it empty instead of filling it again from the invert.
+- Editing a WS node updates `custom_top_elev` only when it changes, so unrelated edits do not fire its triggers.
+- Arc fusion lists only active arc catalogs. When both arcs share an inactive catalog the combo stays empty instead of picking another one.
+- CIBS integration renames and re-links the remaining parent tables and foreign keys.
+- Arc divide keeps `exit_id` on links that exit on a node. It was overwritten with the id of the new arc.
+- Edits in the EPA tables of the info form are saved with the SQL column name instead of the translated header.
+- Creating or duplicating a netscenario copies `expl_id`, `muni_id` and `sector_id` to its dma and presszone rows.
+- A netscenario mapzone in conflict clears its old polygon, and the conflict layers load even when their style fails.
+- When a node becomes a valve and already has an `inp_valve` row, empty fields take the `epa_valve_vdefault_*` values.
+
+## [4.18.0] - 2026-11-26
+
+### Added
+
 - Go2EPA dialog can set the result description (`rpt_cat_result.descript`) at creation time.
 - CMMS satellite integrated with each ws/ud parent. The feature info form gets `tab_cmms` (visits and attachments, linked by `sys_code`). Unlinking or dropping CMMS removes the tab and the views and keeps the cmms data.
-- Go2EPA stores the SHA-256 of the exported INP in `rpt_cat_result.addparam` (`inpSha256`), including recursive EPA runs. Existing `addparam` keys are kept.
-- EPA Result Manager warns before deleting a result that other results use as `parent_id`. Schema adds `rpt_cat_result.parent_id` → `result_id` (`ON DELETE SET NULL`); the plugin no longer clears `parent_id` itself.
 - Add `synoptic_id` and `synoptic_geom` to `mapzone_graph` / `plan_netscenario_mapzone_graph` for mapzone synoptic layout (#965).
 - Synoptic layers `v_synoptic_line_<type>` and `v_synoptic_point_<type>` for scada, dma, sector, and the project-specific mapzones (ws: dqa, presszone, supplyzone; ud: dwfzone). SCADA geometry is the schematic `synoptic_geom` (SRID 0). Mapzone lines join the border node to the zone polygon; `flow_sign` keeps the direction (`1` node→zone, `-1` zone→node) (#977).
+- `gw_fct_getfeatures` applies `OFFSET (page - 1) * limit` from `pageInfo.page`. `lastPage` is `ceil(count / limit)`, the last 1-based page.
+- Change feature type rewrites `code` from the target `cat_feature`: `custom_code_autofill` clears it so the edit trigger regenerates it, `code_autofill` alone copies the feature id, and both false leaves the current code.
+- Arc fusion and arc divide give each new arc its own `code`. An explicit `data.code` wins on fusion; otherwise `custom_code_autofill` generates it and `code_autofill` copies the new `arc_id`. Both false leaves `code` null. On divide, `edit_arc_divide.setOldCode` still copies the parent `code` when `custom_code_autofill` is false.
+- System parameter `edit_element_geom_from_feature` (default false). When true, the first relation of an element with no geometry copies a point from the associated feature: the feature point for a node, connec or gully, and the midpoint of the line for an arc or link. Flow regulators (FRELEM) are excluded.
+- `exploitation.parent_id` (self-FK, #991). A child exploitation remaps feature `expl_id` to the parent and keeps the child in `expl_visibility`. Save is refused when the user has no permission on the parent via `vf_exploitation`.
+- User parameter `disable_qgis_selector_zoom` (default false). When true, `gw_fct_getselectors` returns an empty geometry, so the canvas does not move when the selector changes.
+- Publication (`publi`) syncs configured source tables through `config_publi_table` and `gw_fct_publi_sync` (`SECURITY DEFINER`, owned by `role_system`). New tables: `sys_metadata`, `sys_domain`, `sync_log`. `role_addon_publi_read` can read the schema. Manage Schemas can link a ws/ud parent. `config_materialized_views` and `gw_fct_refresh_materialized_views` are deprecated (#1003).
 
 ### Removed
 
@@ -23,14 +70,79 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `om_scada_graph.group_id` renamed to `synoptic_id`. Schematic layout moves from `attrib.synopticGeometry` to `synoptic_geom geometry(LineString, 0)`. `v_om_scada_graph` is recreated. `temp_pgr_mapzone_synoptic.group_id` is also `synoptic_id`; `mapzone_graph` has no `group_id` (#977).
+- `om_state` and `conserv_state` are 1 = Excellent through 5 = Critical. 4.17 stored the opposite labels, so existing grades change meaning. UD node, arc, connec and gully forms use the `om_state` combo; node and arc forms use the `conserv_state` combo.
+- AM reads and writes `conserv_state` / `om_state` as 1 = best, 5 = worst, and stops inverting those grades with `(6 - grade)`. Compliance is 1 = best, 10 = worst; stored values are rewritten with `11 - compliance`.
+- AM inventory views are renamed `ext_*_asset` to `v_ext_*_asset` (read-only) and input views `v_asset_*_input` to `ve_asset_*_input` (editable). `am.leaks` gains `feature_id` and `feature_type`.
 
 ### Fixed
 
+- Hide `ve_element` from Add Layers and generated projects. `ve_man_genelem` and `ve_man_frelem` load in its place, unchecked, under INVENTORY / NETWORK / ELEMENT. Info on a generic element follows `ve_man_genelem`.
+- `gw_fct_workspacemanager` drops sector 0 (Undefined) from `selector_sector` before the snapshot and does not restore it. Saved `cat_workspace` sector arrays lose that 0 (#974).
+- Fid 377 D-W roughness range is 0.001 to 0.9 (#975). Fid 166 is an error.
+- Create Demand Dscenario from CRM shows "Demand as DMA weight factor" again. When checked, each feature demand is its share of DMA billed volume. DATE_INTERVAL logs the date range (`sys_message` 4760) instead of the PERIOD combo value (#989).
+- On valve insert, and when `epa_type` changes to `VALVE`, `epa_valve_vdefault_*` is copied onto `inp_valve` as `valve_type`, `custom_dint`, `setting` and `minorloss`. `status` stays computed on `ve_inp_valve` (#998).
+- Seed `edit_insert_show_elevation_from_dem` on existing UD users. 4.9 removed it, so a new node form never filled `top_elev` from the DEM.
+- Info on a generic element follows the GenElement layer (`ve_man_genelem`). `config_info_layer` only had `ve_element` (hidden since 4.17.7) and `ve_man_frelem`, so a click on GenElement returned "No feature found".
+
+## [4.17.8] - 2026-11-24
+
+### Added
+
+- Arc insert form prefills node top elevations and `z1`/`z2` from the snapped nodes. `r1`/`r2` stay empty until the catalog section exists.
+
+### Changed
+
+- Check fid 166 is an error instead of a warning.
+- Toolbox `Fluid type analysis` (`config_toolbox` 3424) is active. `3492` stays inactive (#1000).
+- Sample projects set `edit_connect_autoupdate_fluid` to FALSE. Empty schemas keep TRUE (#1000).
+- `fluid_type` on link forms is not mandatory (#1000).
+- `cat_arc` form field `bulk` points at `thickness` (label `Thickness:`), so the arc-catalog column header follows the project language.
+
+### Fixed
+
+- UD `ve_arc` slope, `sys_y` and `z` use the same elevation as `sys_elev` (`custom_elev` / `elev`, then the node). The 4.17.0 fallback preferred the node invert, so a one-sided `y2` or `custom_elev2` moved `sys_elev2` and left slope unchanged. Slope is `numeric(12,4)` (#996).
+- Clearing `y1` or `y2` on an arc drops the matching arc invert, so `sys_*` falls back to the node. `edit_slope_direction` reverses a new arc from the node invert when the arc has no y/elev, and leaves `sys_slope` NULL so the view keeps following the node (#996).
+- UD fluid-type analysis follows interconnected connecs and gullies and updates when either the arc or the node changes. With `edit_connect_autoupdate_fluid`, editing a connec or gully takes `fluid_type` from its arc, and changing the arc pushes `fluid_type` to the connecs, gullies and links on that arc. Upstream features keep their own value (#997).
+- A link takes `fluid_type` from its connec or gully. Moving or reconnecting a feature no longer copies `fluid_type` onto the connecs and gullies that drain into it (#997).
+- `gw_fct_psector_merge` and `gw_fct_psector_duplicate` copy `plan_psector_x_other` onto the new psector (`observ`, `the_geom`, new `psector_id`). A shared `price_id` is one row and the measurements are summed. UD state-0 gully copy uses `gully_id` (#994).
+- Show `observ` on the EPA-tab dscenario edit dialog. 4.17.0 registered the field only on `inp_dscenario_*` forms; that tab edits `ve_inp_dscenario_*` (#995).
+- Create Demand Dscenario from CRM (`config_toolbox` 3110) shows "Demand as DMA weight factor" again. When checked, each feature demand is its share of DMA billed volume.
+- On valve insert and when `epa_type` changes to `VALVE`, `epa_valve_vdefault_*` is copied onto `inp_valve` (`valve_type`, `custom_dint`, `setting`, `minorloss`). `status` stays computed on `ve_inp_valve` (#998).
+- WS Go2EPA demand patterns compare `connec_id` as text, so a junction fed by a connec no longer fails with `integer = text`.
+- WS Go2EPA keeps an inlet `head` on the inlet `addparam`. An inlet with `head` is exported as a reservoir and that head fills `elev` / `top_elev`. Reservoirs with `head` still do the same.
+- New-link form fills `feature_type` and `exit_type` from the drawn endpoints. An empty combo no longer falls through to `ARC`.
+- Feature relations list links that exit on the node (`exit_type = NODE`).
+- Inserting a flow regulator (FRELEM) from a feature's info form passes the parent node. `gw_trg_edit_element` writes `element_x_node` and skips the geometry snap when `node_id` is set.
+- Info Apply stays in edit mode and does not ask to confirm. It re-reads the row, including autoupdate siblings (`sys_elev`, `z`, `y`), and skips widgets that come back without `value` so the refresh does not abort.
+- Arc insert catalog dimensions follow `feat_<id>_vdefault` only. Another `arccat_id` / `nodecat_id` default no longer fills `cat_geom*` while the catalog combo is empty. Apply re-reads the stored row.
+- New macrodma id is `max(positive id) + 1` (or 1 when none exist). The create dialog leaves the id read-only.
+- Feature insert stores a NULL `muni_id` as 0.
+- Mapzone graphconfig check messages match what the check counts.
+- `gw_fct_setfeaturereplaceplan` and `gw_fct_psector_merge` log lines go through `gw_fct_getmessage` (`sys_message` 4764-4788) so they follow the project language.
+- Plan-tab pjoint rows use `sys_message` 4790 (connec) and 4792 (gully) instead of a hardcoded English description.
+- SCADA graph node pick snaps to `ve_node`. The attribute table was leaving `v_om_scada_graph` as the current snap layer.
+- `gw_fct_getfeatures` paginates non-desktop devices with `OFFSET (page - 1) * limit`. `lastPage` is `ceil(count / limit)`.
+
+## [4.17.7] - 2026-11-11
+
+### Added
+
+- Go2EPA stores the SHA-256 of the exported INP in `rpt_cat_result.addparam` (`inpSha256`), including recursive EPA runs. Existing `addparam` keys are kept.
+- EPA Result Manager warns before deleting a result that other results use as `parent_id`. Schema adds `rpt_cat_result.parent_id` → `result_id` (`ON DELETE SET NULL`); the plugin no longer clears `parent_id` itself.
+
+### Fixed
+
+- Mincut postnumber autocomplete no longer fails when the street name contains an apostrophe.
 - Go2EPA result name field allows up to 50 characters to match `rpt_cat_result.result_id`.
 - go2epa Close button (`btn_close`) gets `widgetfunction` `closeDlg` for web / dynamic clients.
 - EPA Result Manager web list (`epa_results`): add `isvalidated` to the query and tableview, plus `btn_toggle_validated` (`toggleValidated`) in the top toolbar.
 - Expose `parent_id` on `v_ui_rpt_cat_result`.
 - `gw_fct_epa2data` fills `connec_add.demand_max/min/avg` (and matches `VN{link_id}` results); connec forms expose those fields (#990).
+
+## [4.17.6] - 2026-10-07
+
+### Fixed
+
 - Renaming a ws/ud schema updates the parent link stored by every satellite (utils, am, cm, cmms, cibs, publi, multilang), so utils updates and Manage Schemas keep pointing at the renamed parent.
 - End feature warns on the element or link tab when none of its layers are loaded, and disables the map and expression selection buttons on that tab.
 - Selecting or removing features that sit on more than one layer (element: `ve_man_genelem` and `ve_man_frelem`) refreshes every layer. Previously only the first layer's highlight updated until the map was moved.
@@ -739,7 +851,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Form change detection and caching improvements.
 - Large-scale flake8 and typing standardization.
 
-[unreleased]: https://github.com/giswater/plugin/compare/v4.17.5...main
+[unreleased]: https://github.com/giswater/plugin/compare/v4.19.0...main
+[4.19.0]: https://github.com/giswater/plugin/compare/v4.18.0...v4.19.0
+[4.18.0]: https://github.com/giswater/plugin/compare/v4.17.8...v4.18.0
+[4.17.8]: https://github.com/giswater/plugin/compare/v4.17.7...v4.17.8
+[4.17.7]: https://github.com/giswater/plugin/compare/v4.17.6...v4.17.7
+[4.17.6]: https://github.com/giswater/plugin/compare/v4.17.5...v4.17.6
 [4.17.5]: https://github.com/giswater/plugin/compare/v4.17.4...v4.17.5
 [4.17.4]: https://github.com/giswater/plugin/compare/v4.17.3...v4.17.4
 [4.17.3]: https://github.com/giswater/plugin/compare/v4.17.2...v4.17.3

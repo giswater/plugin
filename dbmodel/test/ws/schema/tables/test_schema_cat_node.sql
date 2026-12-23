@@ -45,7 +45,7 @@ SELECT col_type_is('cat_node', 'model_id', 'varchar(50)', 'Column model_id shoul
 SELECT col_type_is('cat_node', 'svg', 'varchar(50)', 'Column svg should be varchar(50)');
 SELECT col_type_is('cat_node', 'estimated_depth', 'numeric(12,2)', 'Column estimated_depth should be numeric(12,2)');
 SELECT col_type_is('cat_node', 'cost_unit', 'varchar(3)', 'Column cost_unit should be varchar(3)');
-SELECT col_type_is('cat_node', 'cost', 'varchar(16)', 'Column cost should be varchar(16)');
+SELECT col_type_is('cat_node', 'cost', 'varchar(30)', 'Column cost should be varchar(30)');
 SELECT col_type_is('cat_node', 'active', 'bool', 'Column active should be bool');
 SELECT col_type_is('cat_node', 'label', 'varchar(255)', 'Column label should be varchar(255)');
 SELECT col_type_is('cat_node', 'ischange', 'int2', 'Column ischange should be int2');

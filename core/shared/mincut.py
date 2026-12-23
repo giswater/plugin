@@ -22,7 +22,7 @@ from qgis.gui import QgsMapToolEmitPoint
 
 from .mincut_tools import GwMincutTools
 from ..threads.auto_mincut_execute import GwAutoMincutTask
-from ..utils import tools_gw
+from ..utils import tools_audit, tools_gw
 from ..utils.snap_manager import GwSnapManager
 from ..utils.selection_mode import GwSelectionMode
 from ..ui.ui_manager import GwMincutComposerUi, GwMincutConnecUi, GwMincutEndUi, GwMincutHydrometerUi
@@ -344,6 +344,8 @@ class GwMincut:
 
     def init_mincut_form(self):
         """ Custom form initial configuration """
+
+        tools_audit.trace('mincut')
 
         # Drop temporary tables when form is initialized
         extras = '"action":"DROP", "fct_name":"MINCUT"'
@@ -667,12 +669,12 @@ class GwMincut:
             tools_qt.set_completer_rows(dialog.txt_postnumber, [])
             return
 
-        sql = (f"SELECT postnumber, ST_AsText(ST_Simplify(ST_Collect(the_geom), 0)) "
-               f"FROM ve_address "
-               f"WHERE name = '{self.street}' "
-               f"GROUP BY postnumber "
-               f"ORDER BY postnumber")
-        rows = tools_db.get_rows(sql)
+        sql = ("SELECT postnumber, ST_AsText(ST_Simplify(ST_Collect(the_geom), 0)) "
+               "FROM ve_address "
+               "WHERE name = %s "
+               "GROUP BY postnumber "
+               "ORDER BY postnumber")
+        rows = tools_db.get_rows(sql, params=(self.street,))
         tools_qt.set_completer_rows(dialog.txt_postnumber, rows)
         self.geom_by_source["postnumber"] = {row[0]: row[1] for row in rows or [] if row and row[0]}
         completer = dialog.txt_postnumber.completer()
@@ -1292,9 +1294,12 @@ class GwMincut:
                 msg = "Function error: gw_fct_setmincut"
                 tools_log.log_warning(msg)
                 tools_log.log_warning(sql)
+                tools_audit.after_call('gw_fct_setmincut', body, None, None, False)
                 return None
 
             json_result = row[0]
+            # Audit connection, not mincut_aux_conn. The except below falls back and records once.
+            tools_audit.after_call('gw_fct_setmincut', body, json_result, None, False)
 
             # Log SQL if enabled
             if tools_gw.get_config_parser('log', 'log_sql', "user", "init", False) == "True":

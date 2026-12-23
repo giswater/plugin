@@ -40,7 +40,7 @@ SELECT col_type_is('ve_epa_frshortpipe', 'custom_dint', 'int4', 'Column custom_d
 SELECT col_type_is('ve_epa_frshortpipe', 'status', 'varchar(12)', 'Column status should be varchar(12)');
 SELECT col_type_is('ve_epa_frshortpipe', 'bulk_coeff', 'float8', 'Column bulk_coeff should be float8');
 SELECT col_type_is('ve_epa_frshortpipe', 'wall_coeff', 'float8', 'Column wall_coeff should be float8');
-SELECT col_type_is('ve_epa_frshortpipe', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('ve_epa_frshortpipe', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('ve_epa_frshortpipe', 'flowmax', 'numeric', 'Column flowmax should be numeric');
 SELECT col_type_is('ve_epa_frshortpipe', 'flowmin', 'numeric', 'Column flowmin should be numeric');
 SELECT col_type_is('ve_epa_frshortpipe', 'flowavg', 'numeric(12,2)', 'Column flowavg should be numeric(12,2)');

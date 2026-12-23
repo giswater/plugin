@@ -8,13 +8,13 @@ or (at your option) any later version.
 from functools import partial
 
 from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtWidgets import QMenu, QAction, QActionGroup
+from qgis.PyQt.QtWidgets import QMenu, QAction, QActionGroup, QDialog
 from qgis.core import QgsMapToPixel
 from qgis.gui import QgsVertexMarker
 
 from ..maptool import GwMaptool
-from ...ui.ui_manager import GwDialogShowInfoUi, GwPsectorUi
-from ...utils import tools_gw
+from ...ui.ui_manager import GwArcDivideUi, GwDialogShowInfoUi, GwPsectorUi
+from ...utils import tools_audit, tools_gw
 from ....libs import lib_vars, tools_qt, tools_qgis, tools_db, tools_os
 
 
@@ -44,6 +44,8 @@ class GwArcDivideButton(GwMaptool):
         value = tools_gw.get_config_parser('user_edit_tricks', 'keep_maptool_active', "user", "init",
                                            prefix=True)
         self.keep_maptool_active = tools_os.set_boolean(value, False)
+        self.keep_asset_id = True
+        self.keep_sys_code = True
 
     # region QgsMapTools inherited
     """ QgsMapTool inherited event functions """
@@ -51,6 +53,7 @@ class GwArcDivideButton(GwMaptool):
     def activate(self):
         """ Called when set as currently active map tool """
 
+        tools_audit.trace('arc_divide')
         # Check action. It works if is selected from toolbar. Not working if is selected from menu or shortcut keys
         if hasattr(self.action, "setChecked"):
             self.action.setChecked(True)
@@ -215,7 +218,11 @@ class GwArcDivideButton(GwMaptool):
 
         if status:
             feature_id = f'"id":["{node_id}"]'
-            body = tools_gw.create_body(feature=feature_id)
+            extras = (
+                f'"keep_asset_id":"{tools_os.set_boolean(self.keep_asset_id)}", '
+                f'"keep_sys_code":"{tools_os.set_boolean(self.keep_sys_code)}"'
+            )
+            body = tools_gw.create_body(feature=feature_id, extras=extras)
             result = tools_gw.execute_procedure('gw_fct_setarcdivide', body)
             if result and result['status'] == 'Accepted':
                 log = tools_gw.get_config_parser("user_edit_tricks", "arc_divide_disable_showlog", 'user', 'init')
@@ -295,16 +302,8 @@ class GwArcDivideButton(GwMaptool):
         # Get selected feature (at this moment it will have one and only one)
         node_id = self.snapped_feat.attribute('node_id')
 
-        # Move selected node to the released point
-        answer = True
-        ask = tools_gw.get_config_parser("user_edit_tricks", "arc_divide_disable_prev_warning", 'user', 'init')
-        if not tools_os.set_boolean(ask, False):
-            # Show message before executing
-            msg = ("The procedure will delete features on database unless it is a node that doesn't divide arcs.\n"
-                       "Please ensure that features has no undelete value on true.\n"
-                       "On the other hand you must know that traceability table will storage precedent information.")
-            title = "Info"
-            answer = tools_qt.show_question(msg, title)
+        # Confirm keep flags (and the previous warning, unless it is disabled)
+        answer = self._ask_divide_options()
         if answer:
             self._move_node(node_id, point)
             tools_qgis.set_layer_index('ve_arc')
@@ -317,5 +316,36 @@ class GwArcDivideButton(GwMaptool):
             tools_gw.execute_class_function(GwPsectorUi, '_refresh_tables_relations')
 
         return True, answer
+
+    def _ask_divide_options(self):
+        """ Ask whether to keep asset_id and sys_code on the two new arcs """
+
+        self.dlg_divide = GwArcDivideUi(self)
+        tools_gw.load_settings(self.dlg_divide)
+
+        ask = tools_gw.get_config_parser("user_edit_tricks", "arc_divide_disable_prev_warning", 'user', 'init')
+        self.dlg_divide.lbl_warning.setVisible(not tools_os.set_boolean(ask, False))
+
+        keep_asset_id = tools_gw.get_config_parser('btn_arc_divide', 'chk_keep_asset_id', "user", "session")
+        tools_qt.set_checked(self.dlg_divide, 'chk_keep_asset_id', tools_os.set_boolean(keep_asset_id))
+        keep_sys_code = tools_gw.get_config_parser('btn_arc_divide', 'chk_keep_sys_code', "user", "session")
+        tools_qt.set_checked(self.dlg_divide, 'chk_keep_sys_code', tools_os.set_boolean(keep_sys_code))
+
+        self.dlg_divide.btn_accept.clicked.connect(self.dlg_divide.accept)
+        self.dlg_divide.btn_cancel.clicked.connect(self.dlg_divide.reject)
+        tools_qt._translate_form('arc_divide', self.dlg_divide)
+        self.dlg_divide.setModal(True)
+        self.dlg_divide.adjustSize()
+        accepted = self.dlg_divide.exec() == QDialog.DialogCode.Accepted
+        if not accepted:
+            return False
+
+        self.keep_asset_id = tools_qt.is_checked(self.dlg_divide, 'chk_keep_asset_id')
+        self.keep_sys_code = tools_qt.is_checked(self.dlg_divide, 'chk_keep_sys_code')
+        tools_gw.set_config_parser(
+            'btn_arc_divide', 'chk_keep_asset_id', str(tools_os.set_boolean(self.keep_asset_id)), "user", "session")
+        tools_gw.set_config_parser(
+            'btn_arc_divide', 'chk_keep_sys_code', str(tools_os.set_boolean(self.keep_sys_code)), "user", "session")
+        return True
 
     # endregion

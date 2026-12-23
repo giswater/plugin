@@ -28,7 +28,7 @@ SELECT columns_are(
 
 -- Check column types
 SELECT col_type_is('rpt_hydraulic_status', 'id', 'int4', 'Column id should be int4');
-SELECT col_type_is('rpt_hydraulic_status', 'result_id', 'varchar(30)', 'Column result_id should be varchar(30)');
+SELECT col_type_is('rpt_hydraulic_status', 'result_id', 'varchar(50)', 'Column result_id should be varchar(50)');
 SELECT col_type_is('rpt_hydraulic_status', 'time', 'varchar(20)', 'Column time should be varchar(20)');
 SELECT col_type_is('rpt_hydraulic_status', 'text', 'text', 'Column text should be text');
 

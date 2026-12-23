@@ -56,7 +56,7 @@ SELECT col_type_is('ve_connec_tap', 'code', 'text', 'Column code should be text'
 SELECT col_type_is('ve_connec_tap', 'sys_code', 'text', 'Column sys_code should be text');
 SELECT col_type_is('ve_connec_tap', 'top_elev', 'numeric(12,4)', 'Column top_elev should be numeric(12,4)');
 SELECT col_type_is('ve_connec_tap', 'depth', 'numeric(12,4)', 'Column depth should be numeric(12,4)');
-SELECT col_type_is('ve_connec_tap', 'connec_type', 'varchar(18)', 'Column connec_type should be varchar(18)');
+SELECT col_type_is('ve_connec_tap', 'connec_type', 'varchar(30)', 'Column connec_type should be varchar(30)');
 SELECT col_type_is('ve_connec_tap', 'sys_type', 'varchar(30)', 'Column sys_type should be varchar(30)');
 SELECT col_type_is('ve_connec_tap', 'conneccat_id', 'varchar(30)', 'Column conneccat_id should be varchar(30)');
 SELECT col_type_is('ve_connec_tap', 'cat_matcat_id', 'varchar(16)', 'Column cat_matcat_id should be varchar(16)');
@@ -92,7 +92,7 @@ SELECT col_type_is('ve_connec_tap', 'crmzone_id', 'int4', 'Column crmzone_id sho
 SELECT col_type_is('ve_connec_tap', 'macrocrmzone_id', 'int4', 'Column macrocrmzone_id should be int4');
 SELECT col_type_is('ve_connec_tap', 'crmzone_name', 'varchar(100)', 'Column crmzone_name should be varchar(100)');
 SELECT col_type_is('ve_connec_tap', 'minsector_id', 'int4', 'Column minsector_id should be int4');
-SELECT col_type_is('ve_connec_tap', 'soilcat_id', 'varchar(16)', 'Column soilcat_id should be varchar(16)');
+SELECT col_type_is('ve_connec_tap', 'soilcat_id', 'varchar(30)', 'Column soilcat_id should be varchar(30)');
 SELECT col_type_is('ve_connec_tap', 'function_type', 'varchar(50)', 'Column function_type should be varchar(50)');
 SELECT col_type_is('ve_connec_tap', 'category_type', 'varchar(50)', 'Column category_type should be varchar(50)');
 SELECT col_type_is('ve_connec_tap', 'location_type', 'varchar(50)', 'Column location_type should be varchar(50)');

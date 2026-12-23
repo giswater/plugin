@@ -2633,6 +2633,27 @@ BEGIN
 				$sql$
 			, v_mapzone_table, v_mapzone_field, v_mapzone_field);
 
+			-- Netscenario ids are not on arc.<mapzone>_id, so the clear above never
+			-- matches plan_netscenario_*. A conflict component keeps mapzone_id = -1
+			-- and the previous polygon stays on screen.
+			IF v_netscenario IS NOT NULL THEN
+				EXECUTE format($sql$
+					UPDATE %I m
+					SET the_geom = NULL,
+						addparam = NULL,
+						updated_at = now(),
+						updated_by = current_user
+					WHERE m.netscenario_id = %s
+					AND m.%I > 0
+					AND EXISTS (
+						SELECT 1
+						FROM temp_pgr_mapzone tm
+						WHERE tm.mapzone_id = -1
+						AND m.%I = ANY (tm.mapzone_ids)
+					)
+				$sql$, v_mapzone_table, v_netscenario, v_mapzone_field, v_mapzone_field);
+			END IF;
+
 			-- UPDATE TABLES
 			-- ==============
 
@@ -2656,10 +2677,11 @@ BEGIN
 					SELECT %s, n.node_id, t.mapzone_id, n.the_geom
 					FROM temp_pgr_node t
 					JOIN node n ON n.node_id = t.pgr_node_id
-					WHERE EXISTS (
+					WHERE t.mapzone_id > 0
+					AND EXISTS (
 						SELECT 1
 						FROM temp_pgr_arc ta
-						WHERE ta.mapzone_id > 0
+						WHERE ta.mapzone_id = t.mapzone_id
 						AND t.pgr_node_id IN (ta.pgr_node_1, ta.pgr_node_2)
 					)
 					$sql$
@@ -3452,27 +3474,8 @@ BEGIN
 				JOIN sector s USING(drainzone_id)
 				WHERE d.drainzone_id = g.drainzone_id;
 			ELSE
-				IF v_recalculate_macromapzones AND v_netscenario IS NULL AND v_class IN ('SECTOR', 'DMA', 'DQA') THEN
-					v_data :=
-					jsonb_build_object(
-						'data',
-						jsonb_build_object(
-							'parameters',
-							jsonb_build_object(
-								'graphClass', 'MACRO' || v_class,
-								'exploitation', v_expl_id,
-								'updateMapZone', COALESCE(v_update_map_zone, 0),
-								'geomParamUpdate', v_geom_param_update,
-								'commitChanges', true
-							)
-						)
-					);
-
-					SELECT gw_fct_graphanalytics_macromapzones(v_data) INTO v_response;
-
-					IF v_response->>'status' IS DISTINCT FROM 'Accepted' THEN
-						RETURN v_response;
-					END IF;
+				IF v_recalculate_macromapzones THEN
+					-- TODO: recalculate macromapzones
 				END IF;
 			END IF;
 

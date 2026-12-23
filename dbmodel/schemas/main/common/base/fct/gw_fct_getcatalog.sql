@@ -151,7 +151,7 @@ BEGIN
 	v_featurecat_id = v_feature || '_type';
 
 	--	Setting the catalog 'id' value  (hard coded for catalogs, fixed objective field as id on 4th position
-	IF v_formname='upsert_catalog_arc' OR v_formname='upsert_catalog_node' OR v_formname='upsert_catalog_connec' OR v_formname='upsert_catalog_gully' THEN
+	IF v_formname='upsert_catalog_arc' OR v_formname='upsert_catalog_node' OR v_formname='upsert_catalog_connec' OR v_formname='upsert_catalog_gully' OR v_formname='upsert_catalog_link' THEN
 
 		--  get querytext
 		v_query_result = concat('SELECT DISTINCT(id) AS id,  id  AS idval FROM cat_',lower(v_feature),' WHERE id IS NOT NULL');

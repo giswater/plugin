@@ -50,6 +50,7 @@ from ..ui.dialog import GwDialog
 from ..ui.main_window import GwMainWindow
 from ..ui.docker import GwDocker
 from ..ui.ui_manager import GwSelectorUi, GwPsectorManagerUi
+from . import tools_audit
 from . import tools_backend_calls
 from .async_combo import GwAsyncComboBox, attach_combo_popup_search
 from ..threads.combo_loader import clear_combo_query_cache, procedure_changes_combo_sources
@@ -69,6 +70,7 @@ from ..toolbars.edit import featuretype_change_btn  # noqa: F401
 from ..toolbars.epa import go2epa_selector_btn  # noqa: F401
 from ..shared import psector  # noqa: F401
 from ..shared import audit  # noqa: F401
+from ..toolbars.utilities.utilities_manager import feature_edit_request_manager  # noqa: F401
 from ..toolbars.utilities import snapshot_view  # noqa: F401
 from ..shared import profile as profile_interpolation, scada_graph  # noqa: F401
 from ..toolbars.edit import connect_link_btn  # noqa: F401
@@ -2334,21 +2336,84 @@ def hook_mapzone_array_fk_paste():
         )
 
 
-def load_missing_layers(filter, group="GW Layers", sub_group=None):
-    """ Adds any missing Mincut layers to TOC """
+def load_missing_layers(filter, group="GW Layers", sub_group=None,
+                        is_thread=False, aux_conn=None, force_create_group=False):
+    """Load missing layers whose sys_table.id matches filter (no context in add-layer catalog)."""
 
     sql = f"SELECT id, alias, addparam FROM sys_table " \
           f"WHERE id LIKE '{filter}' AND alias IS NOT NULL " \
           f"ORDER BY orderby DESC"
-    rows = tools_db.get_rows(sql)
-    if rows:
-        for tablename, alias, addparam in rows:
-            lyr = tools_qgis.get_layer_by_tablename(tablename)
-            if not lyr:
-                the_geom = 'the_geom'
-                if addparam and addparam.get('geom'):
-                    the_geom = addparam.get('geom')
-                add_layer_database(tablename, the_geom=the_geom, alias=alias, group=group, sub_group=sub_group)
+    rows = tools_db.get_rows(sql, is_thread=is_thread, aux_conn=aux_conn)
+    if not rows:
+        return True
+
+    for tablename, alias, addparam in rows:
+        if tools_qgis.get_layer_by_tablename(tablename):
+            continue
+
+        if isinstance(addparam, str):
+            try:
+                addparam = json.loads(addparam)
+            except (TypeError, ValueError):
+                addparam = None
+
+        the_geom = 'the_geom'
+        if addparam and addparam.get('geom'):
+            the_geom = addparam.get('geom')
+
+        field_id = "id"
+        if addparam and addparam.get('pkey'):
+            field_id = str(addparam.get('pkey')).replace(" ", "")
+
+        add_layer_database(
+            tablename, the_geom=the_geom, field_id=field_id, alias=alias,
+            group=group, sub_group=sub_group,
+            force_create_group=force_create_group,
+            aux_conn=aux_conn, is_thread=is_thread,
+        )
+
+    return True
+
+
+def load_missing_layers_by_context(level_1, level_2=None, level_3=None,
+                                   is_thread=False, aux_conn=None, force_create_group=False):
+    """Add TOC layers from gw_fct_getaddlayervalues that match context levels (prefix filter)."""
+    body = create_body()
+    json_result = execute_procedure(
+        'gw_fct_getaddlayervalues', body, is_thread=is_thread, aux_conn=aux_conn)
+    if not json_result or json_result.get('status') == 'Failed':
+        return False
+
+    fields = json_result.get('body', {}).get('data', {}).get('fields') or []
+    for field in fields:
+        if field.get('context') is None:
+            continue
+
+        field_level_1, field_level_2, field_level_3 = get_context_menu_levels(field['context'])
+        if not field_level_1 or not field_level_2:
+            continue
+        if field_level_1 != level_1:
+            continue
+        if level_2 is not None and field_level_2 != level_2:
+            continue
+        if level_3 is not None and field_level_3 != level_3:
+            continue
+
+        tablename = field['tableName']
+        if tools_qgis.get_layer_by_tablename(tablename):
+            continue
+
+        the_geom = field['geomField'] if field.get('geomField') not in (None, "None") else None
+        field_id = (field.get('tableId') or "id").replace(" ", "")
+        alias = field['layerName'] if field.get('layerName') is not None else tablename
+        add_layer_database(
+            tablename, the_geom=the_geom, field_id=field_id,
+            group=field_level_1, sub_group=field_level_2, sub_sub_group=field_level_3,
+            alias=alias, force_create_group=force_create_group,
+            aux_conn=aux_conn, is_thread=is_thread,
+        )
+
+    return True
 
 
 def _table_geometry_column(schema, table, aux_conn=None, is_thread=False):
@@ -2538,7 +2603,7 @@ def fill_tab_log(dialog, data, force_tab=True, reset_text=True, tab_idx=1, call_
 
 def disable_tab_log(dialog):
     qtabwidget = dialog.findChild(QTabWidget, 'mainTab')
-    if qtabwidget and qtabwidget.widget(qtabwidget.count() - 1).objectName() in ('tab_info', 'tab_infolog', 'tab_loginfo', 'tab_info_log', 'tab_log'):
+    if qtabwidget and qtabwidget.widget(qtabwidget.count() - 1).objectName() == 'tab_log':
         qtabwidget.setTabEnabled(qtabwidget.count() - 1, False)
 
 
@@ -4600,7 +4665,12 @@ def _should_defer_filtered_child_load(field, dialog) -> bool:
         return False
     if not _get_async_combo_query_filter(field):
         return False
-    return bool(_get_async_combo_parent_id(field))
+    parent_id = _get_async_combo_parent_id(field)
+    if not parent_id:
+        return False
+    # connect_isparent_combos only listens to parent combos. Catalog parents
+    # (arc_type, node_type, ...) are readonly text, so the child must load now.
+    return _find_form_combo(dialog, str(parent_id), columnname=str(parent_id)) is not None
 
 
 def _find_form_combo(dialog, field_or_name, columnname=None):
@@ -4759,6 +4829,10 @@ def _resolve_parent_value(widget, field, dialog=None):
     if isinstance(fallback, QComboBox):
         value = tools_qt.get_combo_value(dialog, fallback, 0)
         if value not in (None, '', -1):
+            return value
+    elif fallback is not None and not isdeleted(fallback):
+        value = tools_qt.get_text(dialog, fallback, return_string_null=False)
+        if value not in (None, '', 'null', 'None'):
             return value
     form_values = dialog.property('_gw_form_values')
     if isinstance(form_values, dict):
@@ -5122,6 +5196,9 @@ def execute_procedure(function_name, parameters=None, schema_name=None, commit=T
     :return: Response of the function executed (json)
     """
 
+    # Snapshot before create_body / epa2data rewrite the caller's dict.
+    activity_body = tools_audit.snapshot(function_name, parameters)
+
     if aux_conn is None and not is_thread:
         check_db_connection()
 
@@ -5156,11 +5233,14 @@ def execute_procedure(function_name, parameters=None, schema_name=None, commit=T
 
     # Execute database function
     row = tools_db.get_row(sql, commit=commit, log_sql=log_sql, aux_conn=aux_conn, is_thread=is_thread)
+    # Best effort: dao.last_error is shared with other threads.
+    activity_db_error = tools_db.dao.last_error if tools_db.dao is not None else None
     if not row or not row[0]:
         msg = "Function error: {0}"
         msg_params = (function_name,)
         tools_log.log_warning(msg, msg_params=msg_params)
         tools_log.log_warning(sql)
+        tools_audit.after_call(function_name, activity_body, None, activity_db_error, is_thread)
         return None
 
     # Get json result
@@ -5171,11 +5251,13 @@ def execute_procedure(function_name, parameters=None, schema_name=None, commit=T
 
     # All functions called from python should return 'status', if not, something has probably failed in postrgres
     if 'status' not in json_result:
+        tools_audit.after_call(function_name, activity_body, json_result, activity_db_error, is_thread)
         manage_json_exception(json_result, sql, is_thread=is_thread)
         return False
 
     # If failed, manage exception
     if json_result.get('status') == 'Failed':
+        tools_audit.after_call(function_name, activity_body, json_result, activity_db_error, is_thread)
         if show_exception:
             manage_json_exception(json_result, sql, is_thread=is_thread)
         else:
@@ -5184,6 +5266,8 @@ def execute_procedure(function_name, parameters=None, schema_name=None, commit=T
                 failed_msg = failed_msg.get('text')
             tools_log.log_warning(failed_msg)
         return json_result
+
+    tools_audit.after_call(function_name, activity_body, json_result, None, is_thread)
 
     try:
         if json_result["body"]["feature"]["geometry"] and lib_vars.data_epsg != lib_vars.project_epsg:
@@ -5468,30 +5552,32 @@ def manage_json_return(json_result, sql, rubber_band=None, i=None):  # noqa: C90
                     extras = f'"style_id":"{style_id}", "layername":"{layer_name}"'
                     body = create_body(extras=extras)
                     style = execute_procedure('gw_fct_getstyle', body)
-                    if not style.get('body').get('styles'):
+                    styles = ((style or {}).get('body') or {}).get('styles')
+                    if not styles:
                         extras = f'"style_id":"{style_id}", "layername":"{key}"'
                         body = create_body(extras=extras)
                         style = execute_procedure('gw_fct_getstyle', body)
-                    if style is None or style.get('status') == 'Failed':
-                        return
-                    if 'styles' in style['body']:
-                        for style_name, qml in style['body']['styles'].items():
-                            if qml is None:
-                                continue
+                        styles = ((style or {}).get('body') or {}).get('styles')
+                    # A broken Graphconfig QML must not drop point_invalid / line_invalid.
+                    if not styles:
+                        continue
+                    for style_name, qml in styles.items():
+                        if qml is None:
+                            continue
 
-                            valid_qml, error_message = validate_qml(qml)
-                            if not valid_qml:
-                                msg = "The QML file is invalid."
-                                tools_qgis.show_warning(msg, parameter=error_message)
-                            else:
-                                style_manager = v_layer.styleManager()
+                        valid_qml, error_message = validate_qml(qml)
+                        if not valid_qml:
+                            msg = "The QML file is invalid."
+                            tools_qgis.show_warning(msg, parameter=error_message)
+                        else:
+                            style_manager = v_layer.styleManager()
 
-                                default_style_name = tools_qt.tr('default', context_name='QgsMapLayerStyleManager')
-                                # add style with new name
-                                style_manager.renameStyle(default_style_name, style_name)
-                                # set new style as current
-                                style_manager.setCurrentStyle(style_name)
-                                tools_qgis.create_qml(v_layer, qml)
+                            default_style_name = tools_qt.tr('default', context_name='QgsMapLayerStyleManager')
+                            # add style with new name
+                            style_manager.renameStyle(default_style_name, style_name)
+                            # set new style as current
+                            style_manager.setCurrentStyle(style_name)
+                            tools_qgis.create_qml(v_layer, qml)
 
                     # Restore actual custom properties
                     for cp_key, cp_value in custom_properties.items():
@@ -6005,7 +6091,11 @@ def manage_layer_manager(json_result, sql=None):
                     else:
                         group = "GW Layers"
                     add_layer_database(layer_name, the_geom, field_id, group=group, alias=lyr.get(layer_name).get('alias'))
-                tools_qgis.set_layer_visible(layer)
+                    layer = tools_qgis.get_layer_by_tablename(layer_name)
+                if layer:
+                    tools_qgis.set_layer_visible(layer)
+                    # Commit already wrote the polygons; a layer already in the project keeps the old cache.
+                    tools_qgis.set_layer_index(layer_name)
 
         # force reload dataProvider in order to reindex.
         if 'index' in layermanager:
@@ -9357,6 +9447,31 @@ def set_filter_listeners(complet_result, dialog, widget_list, columnname, widget
             data_loaded = last_function_name in FILL_TABLE_FUNCTIONS
 
     return data_loaded
+
+
+def load_tableviews(dialog, complet_result):
+    """Load every QTableView in @dialog. Filters load the rows, so the list is not queried twice."""
+
+    list_tables = dialog.findChildren(QTableView)
+    for table in list_tables:
+        widgetname = table.objectName()
+        columnname = table.property('columnname')
+        if columnname is None:
+            msg = "widget {0} has not columnname and cant be configured"
+            msg_params = (widgetname,)
+            tools_qgis.show_info(msg, 3, msg_params=msg_params)
+            continue
+        linkedobject = table.property('linkedobject')
+
+        _, widget_list = fill_tbl(complet_result, dialog, widgetname, linkedobject, '', fill_data=False)
+        if widget_list is False:
+            return False
+        data_loaded = set_filter_listeners(complet_result, dialog, widget_list, columnname, widgetname)
+        if not data_loaded:
+            complet_list, _ = fill_tbl(complet_result, dialog, widgetname, linkedobject, '')
+            if complet_list is False:
+                return False
+    return True
 
 
 def manage_dlg_widgets(class_object, dialog, complet_result):

@@ -30,7 +30,7 @@ SELECT columns_are(
 -- Check column types
 SELECT col_type_is('ve_plan_psector_x_other', 'id', 'int4', 'Column id should be int4');
 SELECT col_type_is('ve_plan_psector_x_other', 'psector_id', 'int4', 'Column psector_id should be int4');
-SELECT col_type_is('ve_plan_psector_x_other', 'price_id', 'varchar(16)', 'Column price_id should be varchar(16)');
+SELECT col_type_is('ve_plan_psector_x_other', 'price_id', 'varchar(30)', 'Column price_id should be varchar(30)');
 SELECT col_type_is('ve_plan_psector_x_other', 'unit', 'varchar(5)', 'Column unit should be varchar(5)');
 SELECT col_type_is('ve_plan_psector_x_other', 'price_descript', 'text', 'Column price_descript should be text');
 SELECT col_type_is('ve_plan_psector_x_other', 'price', 'numeric(14,2)', 'Column price should be numeric(14,2)');
