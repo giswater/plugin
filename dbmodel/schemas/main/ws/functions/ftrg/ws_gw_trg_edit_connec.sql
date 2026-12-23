@@ -490,7 +490,7 @@ BEGIN
 		END IF;
 
 		IF NEW.fluid_type IS NULL THEN
-			NEW.fluid_type = (SELECT value FROM config_param_user WHERE parameter = 'connec_fluid_vdefault' AND cur_user = current_user);
+			NEW.fluid_type = (SELECT value FROM config_param_user WHERE parameter = 'edit_connec_fluid_vdefault' AND cur_user = current_user);
 		END IF;
 
 		--Category type
