@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `gw schema main create` commits after each phase and each version folder, so it no longer fails with `out of shared memory` on servers with the default `max_locks_per_transaction`. If the build fails or is cancelled, the partial schema is dropped. If the process is killed, drop it with `gw schema main drop`.
 - `gw dbmodel install X.Y.Z` falls back to the GitHub release ZIP, then the
   `vX.Y.Z` source archive, when `download.giswater.org` 404s (tag exists
   before the plugin ZIP is published).
