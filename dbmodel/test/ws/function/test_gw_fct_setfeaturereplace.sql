@@ -11,7 +11,7 @@ SET client_min_messages TO WARNING;
 
 SET search_path = "SCHEMA_NAME", public, pg_catalog;
 
-SELECT plan(14);
+SELECT plan(24);
 
 -- Create roles for testing
 CREATE USER plan_user;
@@ -173,6 +173,85 @@ SELECT is(
         SELECT (result->'body'->'data'->>'featureId')::int8 FROM _replace_keep_asset)),
     'ASSET-KEEP',
     'keep_asset_id true copies asset_id onto the new arc'
+);
+
+-- Link: the new one takes the place of the old one and the connec stays connected.
+-- Link 480 belongs to connec 3103 and is listed in psector 1.
+UPDATE link SET sys_code = 'SYS-LINK' WHERE link_id = 480;
+INSERT INTO element_x_link (element_id, link_id) SELECT min(element_id), 480 FROM element;
+CREATE TEMP TABLE _old_link AS SELECT * FROM link WHERE link_id = 480;
+CREATE TEMP TABLE _old_connec AS SELECT arc_id, pjoint_id, pjoint_type, omzone_id, dma_id FROM connec WHERE connec_id = 3103;
+
+CREATE TEMP TABLE _replace_link AS
+SELECT gw_fct_setfeaturereplace($${"client":{"device":4, "lang":"", "infoType":1, "epsg":25831}, "form":{}, "feature":{"type":"link"},
+    "data":{"filterFields":{}, "pageInfo":{}, "old_feature_id":"480", "feature_type_new":"PIPELINK", "featurecat_id":"PVC63-PN16",
+    "workcat_id_end":"work1", "enddate":"2024-08-27", "keep_elements":"True", "keep_sys_code":"True"}}$$)::json AS result;
+
+CREATE TEMP TABLE _new_link AS
+SELECT * FROM link WHERE link_id = (SELECT (result->'body'->'data'->>'featureId')::int8 FROM _replace_link);
+
+SELECT is(
+    (SELECT result->>'status' FROM _replace_link),
+    'Accepted',
+    'Replace of a link returns status "Accepted"'
+);
+
+SELECT results_eq(
+    'SELECT state::int, workcat_id_end::text, enddate FROM link WHERE link_id = 480',
+    $$VALUES (0, 'work1'::text, '2024-08-27'::date)$$,
+    'Old link is obsolete with its end workcat and date'
+);
+
+SELECT results_eq(
+    'SELECT link_id <> 480, state::int, linkcat_id::text, workcat_id::text, builtdate, enddate, sys_code FROM _new_link',
+    $$VALUES (true, 1, 'PVC63-PN16'::text, 'work1'::text, '2024-08-27'::date, NULL::date, 'SYS-LINK'::text)$$,
+    'New link is operative with the new catalog, workcat and builtdate'
+);
+
+SELECT results_eq(
+    'SELECT feature_id, feature_type, exit_id, exit_type, sector_id, dma_id, presszone_id, dqa_id, minsector_id, is_operative, the_geom::text FROM _new_link',
+    'SELECT feature_id, feature_type, exit_id, exit_type, sector_id, dma_id, presszone_id, dqa_id, minsector_id, is_operative, the_geom::text FROM _old_link',
+    'New link keeps the ends, mapzones and geometry of the old one'
+);
+
+SELECT results_eq(
+    'SELECT arc_id, pjoint_id, pjoint_type, omzone_id, dma_id FROM connec WHERE connec_id = 3103',
+    'SELECT arc_id, pjoint_id, pjoint_type, omzone_id, dma_id FROM _old_connec',
+    'Connec stays connected after replacing its link'
+);
+
+SELECT is(
+    (SELECT count(*)::int FROM man_pipelink WHERE link_id = (SELECT link_id FROM _new_link)),
+    1,
+    'New link has its row on the man table'
+);
+
+SELECT is(
+    (SELECT count(*)::int FROM element_x_link WHERE link_id = (SELECT link_id FROM _new_link)),
+    1,
+    'keep_elements true moves the elements to the new link'
+);
+
+SELECT is(
+    (SELECT link_id FROM plan_psector_x_connec WHERE connec_id = 3103 AND psector_id = 1 AND state = 0),
+    (SELECT link_id FROM _new_link),
+    'Psector points to the new link'
+);
+
+SELECT isnt(
+    (gw_fct_setfeaturereplace($${"client":{"device":4, "lang":"", "infoType":1, "epsg":25831}, "form":{}, "feature":{"type":"link"},
+    "data":{"filterFields":{}, "pageInfo":{}, "old_feature_id":"480", "feature_type_new":"PIPELINK", "featurecat_id":"PVC63-PN16",
+    "workcat_id_end":"work1", "enddate":"2024-08-27", "keep_elements":"False"}}$$)::json)->>'status',
+    'Accepted',
+    'An obsolete link cannot be replaced'
+);
+
+SELECT isnt(
+    (gw_fct_setfeaturereplace($${"client":{"device":4, "lang":"", "infoType":1, "epsg":25831}, "form":{}, "feature":{"type":"link"},
+    "data":{"filterFields":{}, "pageInfo":{}, "old_feature_id":"1", "feature_type_new":"PIPELINK", "featurecat_id":"VIRTUAL",
+    "workcat_id_end":"work1", "enddate":"2024-08-27", "keep_elements":"False"}}$$)::json)->>'status',
+    'Accepted',
+    'A catalog of another link type is rejected'
 );
 
 -- Finish the test
