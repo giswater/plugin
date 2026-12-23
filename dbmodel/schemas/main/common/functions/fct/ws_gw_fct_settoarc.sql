@@ -48,6 +48,9 @@ v_result text;
 v_version text;
 v_error_context text;
 v_element_id integer;
+v_old_arc_id integer;
+v_graphconfig json;
+v_use json;
 
 BEGIN
 
@@ -85,10 +88,21 @@ BEGIN
 		v_feature_id = (SELECT node_id FROM man_frelem WHERE element_id = v_element_id);
 	END IF;
 
-	-- check if to_arc is connected with node
-	IF v_element_id IS NULL AND v_arc_id NOT IN (SELECT arc_id FROM arc WHERE node_1 = v_feature_id AND state > 0 UNION SELECT arc_id FROM arc WHERE node_2 = v_feature_id AND state > 0) THEN
+	-- check if to_arc is connected with node (skip when clearing)
+	IF v_arc_id IS NOT NULL AND v_element_id IS NULL AND v_arc_id NOT IN (SELECT arc_id FROM arc WHERE node_1 = v_feature_id AND state > 0 UNION SELECT arc_id FROM arc WHERE node_2 = v_feature_id AND state > 0) THEN
 		EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
                     "data":{"message":"3272", "function":"3006","parameters":null}}$$);';
+	END IF;
+
+	-- previous to_arc, so a clear can remove that arc from mapzone graphconfig
+	IF v_feature_class = 'PUMP' THEN
+		SELECT to_arc INTO v_old_arc_id FROM man_pump WHERE node_id = v_feature_id;
+	ELSIF v_feature_class = 'VALVE' THEN
+		SELECT to_arc INTO v_old_arc_id FROM man_valve WHERE node_id = v_feature_id;
+	ELSIF v_feature_class = 'METER' THEN
+		SELECT to_arc INTO v_old_arc_id FROM man_meter WHERE node_id = v_feature_id;
+	ELSIF v_feature_class = 'FRELEM' THEN
+		SELECT to_arc INTO v_old_arc_id FROM man_frelem WHERE element_id = v_element_id;
 	END IF;
 
 	-- man_tables
@@ -116,8 +130,8 @@ BEGIN
 
 	END IF;
 
-	-- graphconfig for mapzones
-	IF v_graphdelim && ARRAY['SECTOR','PRESSZONE','DMA','DQA', 'DWFZONE', 'DRAINZONE'] THEN
+	-- graphconfig for mapzones. Clear removes the previous arc instead of writing a new one.
+	IF v_arc_id IS NOT NULL AND v_graphdelim && ARRAY['SECTOR','PRESSZONE','DMA','DQA', 'DWFZONE', 'DRAINZONE'] THEN
 
 		--define list of mapzones to be set
 		SELECT array_agg(lower(unnest)) INTO v_mapzone_array FROM unnest(v_graphdelim);
@@ -152,7 +166,7 @@ BEGIN
 			   AND v_check_graphconfig <> '{"use":[{"nodeParent":"", "toArc":[]}], "ignore":[], "forceClosed":[]}' THEN
 
 			    EXECUTE  'SELECT 1 FROM '||rec||' CROSS JOIN json_array_elements((graphconfig->>''use'')::json) elem 
-			    WHERE (elem->>''nodeParent'')::int4 = '||v_feature_id||' AND '||rec||'_id = '||v_mapzone_id||' LIMIT 1'
+			    WHERE elem->>''nodeParent'' = '||quote_literal(v_feature_id::text)||' AND '||rec||'_id = '||v_mapzone_id||' LIMIT 1'
 			    INTO v_check_graphconfig;
 
 			    IF v_check_graphconfig = '1'  THEN
@@ -162,13 +176,66 @@ BEGIN
 				select json_array_elements_text((elem->>''toArc'')::json) as toarc, elem->>''nodeParent'' as elem
 				from '||rec||'
 				cross join json_array_elements((graphconfig->>''use'')::json) elem
-				where (elem->>''nodeParent'')::int4 = '||v_feature_id||' AND '||rec||'_id = '||v_mapzone_id||')a 
+				where elem->>''nodeParent'' = '||quote_literal(v_feature_id::text)||' AND '||rec||'_id = '||v_mapzone_id||')a 
 				WHERE '||rec||'_id ='||v_mapzone_id||'';
 
 			    END IF;
 			END IF;
 		   END IF;
 		END LOOP;
+	ELSIF v_arc_id IS NULL THEN
+		IF v_old_arc_id IS NOT NULL AND v_graphdelim && ARRAY['SECTOR','PRESSZONE','DMA','DQA', 'DWFZONE', 'DRAINZONE'] THEN
+			SELECT array_agg(lower(unnest)) INTO v_mapzone_array FROM unnest(v_graphdelim);
+
+			FOREACH rec IN ARRAY(v_mapzone_array) LOOP
+				IF rec IN ('dma', 'presszone', 'dqa') THEN
+					IF rec = 'dma' THEN
+						v_mapzone_id = v_dma_id;
+					ELSIF rec = 'presszone' THEN
+						v_mapzone_id = v_presszone_id;
+					ELSIF rec = 'dqa' THEN
+						v_mapzone_id = v_dqa_id;
+					END IF;
+
+					IF v_mapzone_id IS NULL THEN
+						EXECUTE 'SELECT '||rec||'_id FROM node WHERE node_id = '||v_feature_id||''
+						INTO v_mapzone_id;
+					END IF;
+
+					IF v_mapzone_id IS NOT NULL THEN
+						EXECUTE 'SELECT graphconfig FROM '||rec||' WHERE '||rec||'_id::text = '||quote_literal(v_mapzone_id)
+						INTO v_graphconfig;
+
+						IF v_graphconfig IS NOT NULL AND v_graphconfig::jsonb ? 'use' THEN
+							SELECT COALESCE(json_agg(
+								CASE WHEN elem->>'nodeParent' = v_feature_id::text THEN
+									jsonb_set(
+										elem::jsonb,
+										'{toArc}',
+										COALESCE((
+											SELECT jsonb_agg(to_jsonb(arc_txt::int4))
+											FROM jsonb_array_elements_text(COALESCE(elem::jsonb->'toArc', '[]'::jsonb)) AS arc_txt
+											WHERE arc_txt <> v_old_arc_id::text
+										), '[]'::jsonb)
+									)::json
+								ELSE elem
+								END
+							), '[]'::json)
+							INTO v_use
+							FROM json_array_elements(v_graphconfig->'use') AS elem;
+
+							v_graphconfig := jsonb_set(v_graphconfig::jsonb, '{use}', v_use::jsonb)::json;
+							EXECUTE 'UPDATE '||rec||' SET graphconfig = '||quote_literal(v_graphconfig::text)||'::json'
+								||' WHERE '||rec||'_id::text = '||quote_literal(v_mapzone_id);
+						END IF;
+					END IF;
+				END IF;
+			END LOOP;
+		END IF;
+
+		v_level = 0;
+		INSERT INTO audit_check_data (fid, criticity, error_message)
+		VALUES (359,1, concat('Cleared to_arc for ', v_feature_type,' ', v_feature_id, '.'));
 	ELSE
 		v_level = 0;
 		INSERT INTO audit_check_data (fid, criticity, error_message)

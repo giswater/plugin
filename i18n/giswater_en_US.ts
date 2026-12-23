@@ -1079,6 +1079,10 @@ You are going to lose previous information!</translation>
 			<translation>Calculating values</translation>
 		</message>
 		<message>
+			<source>Clear to_arc</source>
+			<translation>Clear to_arc</translation>
+		</message>
+		<message>
 			<source>Campaign</source>
 			<translation>Campaign</translation>
 		</message>
@@ -5465,6 +5469,10 @@ Do you want to copy its values to the current node?
 		<message>
 			<source>Set closest point (multiple)</source>
 			<translation>Set closest point (multiple)</translation>
+		</message>
+		<message>
+			<source>Set to arc</source>
+			<translation>Set to arc</translation>
 		</message>
 		<message>
 			<source>Set rpt archived execution successful.</source>

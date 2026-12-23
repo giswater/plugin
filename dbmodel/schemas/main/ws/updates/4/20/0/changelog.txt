@@ -1,0 +1,3 @@
+- Put `to_arc` under Closed and Broken on valve forms, and first in the second data column on the other node forms that have it (#1031).
+- Clear `to_arc` also removes that arc from dma, presszone and dqa `graphconfig` (#1031).
+- Set `to_arc` when mapzone `graphconfig` still has an empty `nodeParent` (#1031).

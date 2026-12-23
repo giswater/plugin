@@ -93,7 +93,6 @@
     <bool>false</bool>
    </attribute>
    <addaction name="actionEdit"/>
-   <addaction name="actionSetToArc"/>
   </widget>
   <action name="actionEdit">
    <property name="checkable">
@@ -101,14 +100,6 @@
    </property>
    <property name="text">
     <string>Edit</string>
-   </property>
-  </action>
-  <action name="actionSetToArc">
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-   <property name="text">
-    <string>Set To Arc</string>
    </property>
   </action>
  </widget>
