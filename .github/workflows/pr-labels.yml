@@ -1,7 +1,10 @@
 name: Classify pull requests
 
+# GitHub blocks pull_request_target on public repos by default.
+# pull_request can label branches of this repo. Fork PRs get a read-only
+# token: a maintainer runs this workflow by hand to classify them.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, edited]
   workflow_dispatch:
 
@@ -15,9 +18,12 @@ concurrency:
 
 jobs:
   classify:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     steps:
-      # This job can label fork PRs. Only run code from the trusted default branch.
+      # Always run the classifier from the default branch.
       - uses: actions/checkout@v6
         with:
           ref: refs/heads/${{ github.event.repository.default_branch }}
