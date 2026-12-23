@@ -2751,11 +2751,9 @@ class GwInfo(QObject):
 
         # Tab 'Elements'
         if self.tab_main.widget(index_tab).objectName() == 'tab_elements' and not self.tab_element_loaded:
-            # Save grb_frelem_dscenario state
-            # FIXME: the intended behavior is to have it be collapsed the first time, but then save the state
+            # Expand while filling: a collapsed group hides its children and the tables stay empty.
             grb_dscenario = self.dlg_cf.findChild(QgsCollapsibleGroupBox, 'grb_frelem_dscenario')
             if grb_dscenario is not None:
-                grb_dscenario_state = grb_dscenario.isCollapsed()
                 grb_dscenario.setCollapsed(False)
             # Populate widgets
             self._manage_dlg_widgets(self.complet_result, self.complet_result['body']['data'], False, tab='tab_elements')
@@ -2763,9 +2761,31 @@ class GwInfo(QObject):
             # Init tab
             filter_fields = f'"{self.field_id}":{{"value":"{self.feature_id}","filterSign":"="}}'
             self._init_tab(self.complet_result, filter_fields)
-            # Restore grb_frelem_dscenario state
             if grb_dscenario is not None:
-                grb_dscenario.setCollapsed(grb_dscenario_state)
+                # setCollapsed() hides children only while the group is visible.
+                # currentChanged can run before the Elements page is shown.
+                # Buttons created during the fill can also be shown again on the next event pass,
+                # and QGIS skips children that are already hidden.
+                collapsed_once = False
+
+                def _collapse_dscenario(attempt=0):
+                    nonlocal collapsed_once
+                    if isdeleted(grb_dscenario):
+                        return
+                    if not grb_dscenario.isVisible():
+                        if attempt < 40:
+                            QTimer.singleShot(25, partial(_collapse_dscenario, attempt + 1))
+                        return
+                    grb_dscenario.setCollapsed(True)
+                    if not collapsed_once:
+                        collapsed_once = True
+                        QTimer.singleShot(0, partial(_collapse_dscenario, attempt + 1))
+
+                if grb_dscenario.isVisible():
+                    _collapse_dscenario()
+                else:
+                    grb_dscenario.setCollapsed(True)
+                    QTimer.singleShot(0, _collapse_dscenario)
             self.tab_element_loaded = True
         # Tab 'EPA'
         elif self.tab_main.widget(index_tab).objectName() == 'tab_epa' and not self.tab_epa_loaded:
