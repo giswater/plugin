@@ -76,6 +76,8 @@ class GwSchemaBuilderTask(GwTask):
         # so SQL bodies that historically were committed mid-flight stay so.
         dev_commit = getattr(admin, "dev_commit", False)
         self._adapter = QtDbAdapter(dev_commit=bool(dev_commit))
+        # force_commit keeps a failed schema for debugging, so do not drop it.
+        self._commit_phases = not dev_commit
 
     # ------------------------------------------------------------------ run
 
@@ -96,6 +98,7 @@ class GwSchemaBuilderTask(GwTask):
             self.manifest,
             self.params,
             progress_cb=self._progress_cb,
+            commit_phases=self._commit_phases,
         )
         try:
             self.result = builder.run()
