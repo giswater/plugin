@@ -457,7 +457,7 @@ BEGIN
 		END IF;
 
 		IF NEW.category_type IS NULL THEN
-			NEW.category_type = (SELECT value FROM config_param_user WHERE parameter = 'connec_category_vdefault' AND cur_user = current_user);
+			NEW.category_type = (SELECT value FROM config_param_user WHERE parameter = 'edit_connec_category_vdefault' AND cur_user = current_user);
 		END IF;
 
 		--Function type
