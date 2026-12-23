@@ -40,6 +40,7 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
 
       - name: Create backport pull requests
+        id: backport
         uses: korthout/backport-action@v5.1.0
         with:
           github_token: ${{ steps.app-token.outputs.token }}
@@ -48,3 +49,45 @@ jobs:
           source_pr_number: ${{ inputs.pr_number }}
           # On a conflict open a draft PR with the markers committed, instead of no PR at all.
           experimental: '{"conflict_resolution": "draft_commit_conflicts"}'
+
+      # The action picks commit by commit, so a PR that first writes to one updates/ folder and
+      # later moves the file conflicts even when its final diff applies. Retry with that diff.
+      - name: Retry conflicts with the final diff of the PR
+        if: steps.backport.outputs.created_pull_numbers != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_PR: ${{ inputs.pr_number || github.event.pull_request.number }}
+          CREATED: ${{ steps.backport.outputs.created_pull_numbers }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+
+          merge=$(gh pr view "$SOURCE_PR" --json mergeCommit --jq .mergeCommit.oid)
+          git fetch --depth=2 origin "$merge"
+          if ! git rev-parse --quiet --verify "$merge^2" > /dev/null; then
+            echo "Not a merge commit: the action already picked the final commits."
+            exit 0
+          fi
+          author=$(gh pr view "$SOURCE_PR" --json commits --jq '.commits[0].authors[0] | "\(.name) <\(.email)>"')
+          # check_release_branches.py reads the "cherry picked" lines.
+          gh pr view "$SOURCE_PR" --json title,commits \
+            --jq '.title, "", (.commits[] | "(cherry picked from commit \(.oid))")' > "$RUNNER_TEMP/message"
+
+          for pr in $CREATED; do
+            read -r draft branch base head < <(gh pr view "$pr" --json isDraft,headRefName,baseRefName,headRefOid \
+              --jq '"\(.isDraft) \(.headRefName) \(.baseRefName) \(.headRefOid)"')
+            [ "$draft" = true ] || continue
+            git fetch --depth=1 origin "$base"
+            git checkout --quiet --detach FETCH_HEAD
+            if ! git cherry-pick --no-commit -m 1 "$merge" || git diff --cached --quiet; then
+              git reset --quiet --hard
+              echo "::warning::#$pr needs a manual fix: the final diff does not apply to $base either."
+              continue
+            fi
+            git commit --quiet --author="$author" --file="$RUNNER_TEMP/message"
+            git push --force-with-lease="$branch:$head" origin "HEAD:refs/heads/$branch"
+            gh pr comment "$pr" --body "Conflict solved: this branch now has the final diff of #$SOURCE_PR in one commit. Ignore the cherry-pick steps above."
+            gh pr ready "$pr"
+          done
