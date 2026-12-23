@@ -1,0 +1,1 @@
+- Connec insert reads `edit_connec_category_vdefault`, the name saved by the config dialog. Values stored as `connec_category_vdefault` move to that name when the user has no dialog value yet.
