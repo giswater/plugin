@@ -1997,6 +1997,15 @@ class GwPsector:
         self.dlg_psector_mng = GwPsectorManagerUi(self)
 
         tools_gw.load_settings(self.dlg_psector_mng)
+        tools_gw.reflow_manager_toolbar(
+            self.dlg_psector_mng.groupBox,
+            (
+                "txt_name", "chk_archived", "chk_active", "chk_filter_canvas",
+                "btn_update_psector", "btn_toggle_active", "btn_restore", "btn_create",
+                "btn_merge", "btn_duplicate", "btn_show", "btn_delete",
+            ),
+            layout=self.dlg_psector_mng.groupBox.layout().itemAt(0).layout(),
+        )
         table_name = "v_ui_plan_psector"
         column_id = "psector_id"
         self._original_visibility_state = {}
