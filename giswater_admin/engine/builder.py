@@ -53,8 +53,6 @@ END $$;
 
 _RESET_ROLE_SQL = "RESET ROLE;"
 
-<<<<<<< HEAD
-=======
 # Session settings changed by init.sql and the patches. A rollback only undoes them
 # back to the last commit, so a failed build with commit_phases restores them itself.
 _SAVE_SESSION_SQL = """
@@ -64,17 +62,6 @@ FROM unnest(ARRAY[
 ]) AS name
 """
 
-# Linking a second parent must not replay patches already applied to the satellite.
-# Those patches rename or rebuild objects that belong to the parent linked first.
-_INTEGRATE_PROFILES = frozenset({
-    "integrate",
-    "integrate_sample",
-    "integrate_ws",
-    "integrate_ud",
-    "activate",
-})
-
->>>>>>> 68c707f (fix(admin): commit schema creation by phases to avoid running out of locks)
 # After RESET ROLE, addon update patches create objects as the installer login,
 # so default privileges set by role_system do not apply. Re-grant and reassign.
 _ADDON_PRIVILEGES_SQL = """
