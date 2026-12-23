@@ -53,6 +53,13 @@ BEGIN
 	DELETE FROM audit_check_data WHERE fid = v_fid AND cur_user=current_user;
 	EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
                        "data":{"function":"3278", "fid":"'||v_fid||'", "result_id":"'||quote_nullable(v_result_id)||'", "is_process":true, "is_header":"true"}}$$)';
+
+	-- The CSV dialog can pass the header through as the first row.
+	DELETE FROM temp_csv
+	WHERE cur_user = current_user
+	  AND fid = v_fid
+	  AND csv1 = 'netscenario_id'
+	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = v_fid);
 	
 	-- control of rows
 	SELECT count(*) INTO v_count FROM temp_csv WHERE cur_user=current_user AND fid = v_fid;
@@ -62,10 +69,17 @@ BEGIN
 							"data":{"message":"3858", "function":"3278", "fid":'||v_fid||', "result_id":"'||quote_nullable(v_result_id)||'", "is_process":true}}$$)';
 	ELSE
 
+		INSERT INTO plan_netscenario (netscenario_id, name, active)
+		SELECT DISTINCT csv1::integer, 'CSV ' || csv1, true
+		FROM temp_csv
+		WHERE cur_user = current_user AND fid = v_fid
+		  AND csv1::integer NOT IN (SELECT netscenario_id FROM plan_netscenario);
+		PERFORM setval('SCHEMA_NAME.plan_netscenario_netscenario_id_seq'::regclass, (SELECT COALESCE(max(netscenario_id), 1) FROM plan_netscenario), true);
+
 		IF EXISTS (SELECT 1 FROM temp_csv WHERE cur_user=current_user AND fid = 514 AND csv1::integer IN (SELECT netscenario_id FROM plan_netscenario)) THEN
 			INSERT INTO plan_netscenario_valve(
 			netscenario_id, node_id, closed)
-			SELECT csv1::integer, csv2, csv3::boolean FROM temp_csv WHERE cur_user=current_user AND fid = v_fid ON CONFLICT (node_id, netscenario_id) DO UPDATE SET 
+			SELECT csv1::integer, csv2::integer, csv3::boolean FROM temp_csv WHERE cur_user=current_user AND fid = v_fid ON CONFLICT (node_id, netscenario_id) DO UPDATE SET 
 			closed = EXCLUDED.closed;
 
 			-- manage log (fid: v_fid)

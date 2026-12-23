@@ -53,6 +53,14 @@ BEGIN
 	DELETE FROM audit_check_data WHERE fid = 234 AND cur_user=current_user;
 	EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
 			"data":{"function":"2510","parameters":null, "is_process":true, "is_header":true, "fid":234, "result_id":"'||v_result_id||'"}}$$);';
+
+	-- The CSV dialog can pass the header through as the first row.
+	DELETE FROM temp_csv
+	WHERE cur_user = current_user
+	  AND fid = 234
+	  AND csv1 = 'id'
+	  AND csv2 = 'unit'
+	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = 234);
 	
 	-- control of rows
 	SELECT count(*) INTO v_count FROM temp_csv WHERE cur_user=current_user AND fid = 234;

@@ -54,8 +54,15 @@ BEGIN
 	-- reset sequence
 	PERFORM setval('inp_curve_value_id_seq', (SELECT max(id) FROM inp_curve_value), true);
 
+	-- The CSV dialog can pass the header through as the first row.
+	DELETE FROM temp_csv
+	WHERE cur_user = current_user
+	  AND fid = v_fid
+	  AND csv1 IN ('curve_name', 'curve_id')
+	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = v_fid);
+
 	-- starting process
-	FOR rec_csv IN SELECT * FROM temp_csv WHERE cur_user=current_user AND fid = v_fid
+	FOR rec_csv IN SELECT * FROM temp_csv WHERE cur_user=current_user AND fid = v_fid ORDER BY id
 	LOOP
 
 		IF rec_csv.csv1 IS NOT NULL THEN -- to control those null rows because user has a bad structured csv file (common last lines)
@@ -67,7 +74,8 @@ BEGIN
                        "data":{"message":"3936", "function":"3044", "parameters":{"rec_csv.csv1":"'||rec_csv.csv1||'"}, "fid":"'||v_fid||'", "result_id":"'||v_result_id||'", "table_id":"'||rec_csv.csv1||'", "criticity":"1", "prefix_id":"1001", "is_process":true}}$$)';
 
 				-- insert inp_curve
-				INSERT INTO inp_curve VALUES (rec_csv.csv1, rec_csv.csv4, rec_csv.csv6, rec_csv.csv5::integer, concat('Insert by ',current_user,' on ', substring(now()::text,0,20)));
+				INSERT INTO inp_curve (id, curve_type, descript, expl_id, log)
+				VALUES (rec_csv.csv1, rec_csv.csv4, rec_csv.csv6, NULLIF(rec_csv.csv5, '')::integer, concat('Insert by ',current_user,' on ', substring(now()::text,0,20)));
 
 				-- insert into inp_curve_value
 				INSERT INTO inp_curve_value (curve_id, x_value, y_value) VALUES

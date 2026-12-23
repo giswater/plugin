@@ -1,9 +1,9 @@
 timseries;timser_type;times_type;descript;expl_id;date;hour;time;value
-example_timser_1;Rainfall;ABSOLUTE;Timeseries for sector 1;1;01/30/2017;00:00;;1.15
-example_timser_1;;;;;01/30/2017;00:10;;1.25
-example_timser_1;;;;;01/30/2017;00:20;;1.35
-example_timser_1;;;;;01/30/2017;00:30;;2.45
-example_timser_1;;;;;01/30/2017;00:40;;2.55
+example_timser_1;Rainfall;ABSOLUTE;Timeseries for sector 1;1;2017-01-30;00:00;;1.15
+example_timser_1;;;;;2017-01-30;00:10;;1.25
+example_timser_1;;;;;2017-01-30;00:20;;1.35
+example_timser_1;;;;;2017-01-30;00:30;;2.45
+example_timser_1;;;;;2017-01-30;00:40;;2.55
 example_timser_2;Rainfall;RELATIVE;Timeseries for all sectors (sector_id is null);;;;00:00;3.15
 example_timser_2;;;;;;;00:10;3.25
 example_timser_2;;;;;;;00:20;3.35

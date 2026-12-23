@@ -62,7 +62,7 @@ BEGIN
 	WHERE cur_user = current_user
 	  AND fid = v_fid
 	  AND csv1 = 'id'
-	  AND csv2 IN ('arctype_id', 'nodetype_id', 'matcat_id', 'connectype_id')
+	  AND csv2 IN ('arctype_id', 'nodetype_id', 'matcat_id', 'connectype_id', 'gully_type')
 	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = v_fid);
 
 	-- control of rows
@@ -165,8 +165,11 @@ BEGIN
 			--node
 			IF v_project_type = 'WS' THEN
 				INSERT INTO cat_material (id, descript, feature_type)
-				SELECT csv3, csv3, '{NODE}'::text[] FROM temp_csv
-				WHERE cur_user=current_user AND fid=v_fid AND csv3 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+				SELECT DISTINCT csv3, csv3, '{NODE}'::text[] FROM temp_csv
+				WHERE cur_user=current_user AND fid=v_fid AND csv3 IS NOT NULL
+				ON CONFLICT (id) DO UPDATE SET feature_type = CASE
+					WHEN 'NODE' = ANY(cat_material.feature_type) THEN cat_material.feature_type
+					ELSE array_append(COALESCE(cat_material.feature_type, '{}'::text[]), 'NODE') END;
 
 				INSERT INTO cat_brand(id)
 				SELECT csv11 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv11 IS NOT NULL ON CONFLICT (id) DO NOTHING;
@@ -189,8 +192,11 @@ BEGIN
 
 			ELSIF v_project_type = 'UD' THEN
 				INSERT INTO cat_material (id, descript, feature_type)
-				SELECT csv2, csv2, '{NODE}'::text[] FROM temp_csv
-				WHERE cur_user=current_user AND fid=v_fid AND csv2 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+				SELECT DISTINCT csv2, csv2, '{NODE}'::text[] FROM temp_csv
+				WHERE cur_user=current_user AND fid=v_fid AND csv2 IS NOT NULL
+				ON CONFLICT (id) DO UPDATE SET feature_type = CASE
+					WHEN 'NODE' = ANY(cat_material.feature_type) THEN cat_material.feature_type
+					ELSE array_append(COALESCE(cat_material.feature_type, '{}'::text[]), 'NODE') END;
 
 				INSERT INTO cat_node_shape(id)
 				SELECT csv3 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv3 IS NOT NULL ON CONFLICT (id) DO NOTHING;
@@ -217,8 +223,11 @@ BEGIN
 		--connec
 		IF v_project_type = 'WS' THEN
 			INSERT INTO cat_material (id, descript, feature_type)
-			SELECT csv3, csv3, '{CONNEC}'::text[] FROM temp_csv
-			WHERE cur_user=current_user AND fid=v_fid AND csv3 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+			SELECT DISTINCT csv3, csv3, '{CONNEC}'::text[] FROM temp_csv
+			WHERE cur_user=current_user AND fid=v_fid AND csv3 IS NOT NULL
+			ON CONFLICT (id) DO UPDATE SET feature_type = CASE
+				WHEN 'CONNEC' = ANY(cat_material.feature_type) THEN cat_material.feature_type
+				ELSE array_append(COALESCE(cat_material.feature_type, '{}'::text[]), 'CONNEC') END;
 
 			INSERT INTO cat_brand(id)
 			SELECT csv10 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv10 IS NOT NULL ON CONFLICT (id) DO NOTHING;
@@ -235,12 +244,12 @@ BEGIN
 		ELSIF v_project_type = 'UD' THEN
 
 			INSERT INTO cat_material (id, descript, feature_type)
-			SELECT DISTINCT csv2, csv2, '{ARC}'::text[]
+			SELECT DISTINCT csv2, csv2, '{CONNEC}'::text[]
 			FROM temp_csv
 			WHERE cur_user = current_user
 			AND fid=v_fid
 			AND csv2 IS NOT NULL
-			ON CONFLICT (id) DO UPDATE SET feature_type = array_append(cat_material.feature_type, 'ARC');
+			ON CONFLICT (id) DO UPDATE SET feature_type = array_append(cat_material.feature_type, 'CONNEC');
 
 			INSERT INTO cat_brand(id)
 			SELECT csv11 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv11 IS NOT NULL ON CONFLICT (id) DO NOTHING;
@@ -258,23 +267,21 @@ BEGIN
 		ELSIF v_fid=451 THEN
 			--gully
 			INSERT INTO cat_material (id, descript, feature_type)
-			SELECT DISTINCT csv2, csv2, '{GULLY}'::text[]
+			SELECT DISTINCT csv3, csv3, '{GULLY}'::text[]
 			FROM temp_csv
 			WHERE cur_user = current_user
 			AND fid=v_fid
-			AND csv2 IS NOT NULL
+			AND csv3 IS NOT NULL
 			ON CONFLICT (id) DO UPDATE SET feature_type = array_append(cat_material.feature_type, 'GULLY');
 
 			INSERT INTO cat_brand(id)
-			SELECT csv14 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv14 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+			SELECT csv10 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv10 IS NOT NULL ON CONFLICT (id) DO NOTHING;
 
 			INSERT INTO cat_brand_model(id, catbrand_id)
-			SELECT csv15, csv14 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv15 IS NOT NULL ON CONFLICT (id) DO NOTHING;
+			SELECT csv11, csv10 FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv11 IS NOT NULL ON CONFLICT (id) DO NOTHING;
 
-			INSERT INTO cat_gully(id, matcat_id, length, width, total_area, effective_area, n_barr_l,
-      		n_barr_w, n_barr_diag, a_param, b_param, descript, link, brand_id, model_id, svg, active, label, gully_type)
-			SELECT csv1, csv2, csv3::numeric, csv4::numeric, csv5::numeric, csv6::numeric, csv7::numeric,
-			csv8::numeric, csv9::numeric, csv10::numeric, csv11::numeric, csv12, csv13, csv14, csv15, csv16, csv17::boolean, csv18, csv19
+			INSERT INTO cat_gully(id, gully_type, matcat_id, length, width, ymax, efficiency, descript, link, brand_id, model_id, svg, label, active)
+			SELECT csv1, csv2, csv3, csv4::numeric, csv5::numeric, csv6::numeric, csv7::numeric, csv8, csv9, csv10, csv11, csv12, csv13, csv14::boolean
 			FROM temp_csv WHERE cur_user=current_user AND fid=v_fid ON CONFLICT (id) DO NOTHING;
 		END IF;
 

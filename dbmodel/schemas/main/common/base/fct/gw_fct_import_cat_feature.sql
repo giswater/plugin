@@ -55,6 +55,14 @@ BEGIN
 	EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
                        "data":{"function":"3148", "fid":"'||v_fid||'", "result_id":"'||v_result_id||'", "is_process":true, "is_header":"true"}}$$)';
 
+	-- The CSV dialog can pass the header through as the first row.
+	DELETE FROM temp_csv
+	WHERE cur_user = current_user
+	  AND fid = v_fid
+	  AND csv1 = 'id'
+	  AND csv2 IN ('system_id', 'feature_class')
+	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = v_fid);
+
 	-- control of rows
 	SELECT count(*) INTO v_count FROM temp_csv WHERE cur_user=current_user AND fid = v_fid;
 
@@ -62,17 +70,20 @@ BEGIN
 		INSERT INTO audit_check_data (fid, result_id, error_message) VALUES (v_fid, v_result_id, concat('Nothing to import'));
 	ELSE
 		--check if shortcut_key is duplicated with excisting data
-		IF v_fid !=445 THEN
-			SELECT csv5 FROM temp_csv INTO v_shortcut WHERE cur_user=current_user AND fid=v_fid
-			AND csv5 IN (SELECT shortcut_key FROM cat_feature) AND  csv1 NOT IN (SELECT id FROM cat_feature) LIMIT 1;
+		IF v_fid = 445 THEN
+			SELECT csv11 FROM temp_csv INTO v_shortcut WHERE cur_user=current_user AND fid=v_fid
+			AND csv11 IN (SELECT shortcut_key FROM cat_feature) AND csv1 NOT IN (SELECT id FROM cat_feature) LIMIT 1;
+		ELSIF v_fid = 447 AND EXISTS (
+			SELECT 1 FROM temp_csv
+			WHERE cur_user=current_user AND fid=v_fid
+			  AND csv1 IS DISTINCT FROM 'id'
+			  AND lower(coalesce(csv3, '')) NOT IN ('true', 'false', 't', 'f', '1', '0')
+		) THEN
+			SELECT csv6 FROM temp_csv INTO v_shortcut WHERE cur_user=current_user AND fid=v_fid
+			AND csv6 IN (SELECT shortcut_key FROM cat_feature) AND csv1 NOT IN (SELECT id FROM cat_feature) LIMIT 1;
 		ELSE
-			IF v_project_type = 'WS' THEN
-				SELECT csv10 FROM temp_csv INTO v_shortcut WHERE cur_user=current_user AND fid=v_fid
-				AND csv10 IN (SELECT shortcut_key FROM cat_feature) AND  csv1 NOT IN (SELECT id FROM cat_feature) LIMIT 1;
-			ELSIF v_project_type = 'UD' THEN
-				SELECT csv8 FROM temp_csv INTO v_shortcut WHERE cur_user=current_user AND fid=v_fid
-				AND csv8 IN (SELECT shortcut_key FROM cat_feature) AND  csv1 NOT IN (SELECT id FROM cat_feature) LIMIT 1;
-			END IF;
+			SELECT csv5 FROM temp_csv INTO v_shortcut WHERE cur_user=current_user AND fid=v_fid
+			AND csv5 IN (SELECT shortcut_key FROM cat_feature) AND csv1 NOT IN (SELECT id FROM cat_feature) LIMIT 1;
 		END IF;
 
 		IF v_shortcut IS NOT NULL THEN
@@ -83,45 +94,56 @@ BEGIN
 		--insert configuration
 		IF v_fid = 444 THEN
 			--arc
-			INSERT INTO ve_cat_feature_arc(id, feature_class, epa_default, code_autofill, shortcut_key, link_path, descript, active)
+			INSERT INTO ve_cat_feature_arc(id, system_id, epa_default, code_autofill, shortcut_key, link_path, descript, active)
 			SELECT csv1, csv2, csv3, csv4::boolean, csv5, csv6, csv7, csv8::boolean
 			FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv1 NOT IN (SELECT id FROM cat_feature);
 
 		ELSIF v_fid=445 THEN
 			--node
 			IF v_project_type = 'WS' THEN
-				INSERT INTO ve_cat_feature_node(id, feature_class, epa_default, isarcdivide, isprofilesurface, choose_hemisphere,
+				INSERT INTO ve_cat_feature_node(id, system_id, epa_default, isarcdivide, isprofilesurface, choose_hemisphere,
    	    code_autofill, double_geom, num_arcs, graph_delimiter, shortcut_key, link_path, descript, active)
 				SELECT csv1, csv2, csv3, csv4::boolean, csv5::boolean, csv6::boolean,
-				csv7::boolean,csv8::json, csv9::integer, csv10, csv11, csv12, csv13, csv14::boolean
+				csv7::boolean,csv8::json, csv9::integer,
+				CASE WHEN csv10 IS NULL OR csv10 = '' THEN NULL
+					WHEN left(csv10, 1) = '{' THEN csv10::text[]
+					ELSE ARRAY[csv10] END,
+				csv11, csv12, csv13, csv14::boolean
 				FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv1 NOT IN (SELECT id FROM cat_feature);
 
 			ELSIF v_project_type = 'UD' THEN
-				INSERT INTO ve_cat_feature_node (id, feature_class, epa_default, isarcdivide, isprofilesurface, code_autofill,
-       	choose_hemisphere, double_geom, num_arcs, isexitupperintro, shortcut_key, link_path, descript, active)
+				INSERT INTO ve_cat_feature_node (id, system_id, epa_default, isarcdivide, isprofilesurface, code_autofill,
+       	choose_hemisphere, double_geom, num_arcs, isexitupperintro, shortcut_key, link_path, descript, active, graph_delimiter)
 				SELECT csv1, csv2, csv3, csv4::boolean, csv5::boolean, csv6::boolean,
-				csv7::boolean, csv8::json, csv9::integer, et.id::integer, csv11, csv12, csv13, csv14::boolean
+				csv7::boolean, csv8::json, csv9::integer, et.id::integer, csv11, csv12, csv13, csv14::boolean, '{NONE}'::text[]
   			FROM temp_csv
-  			LEFT JOIN edit_typevalue et ON et.id=csv10 AND  typevalue = 'value_boolean'
+  			LEFT JOIN edit_typevalue et ON typevalue = 'value_boolean' AND (et.id::text = csv10 OR upper(et.idval) = upper(csv10))
   			WHERE  cur_user=current_user AND fid=v_fid AND csv1 NOT IN (SELECT id FROM cat_feature);
 			END IF;
 
 		ELSIF v_fid=446 THEN
 		--connec
 			IF v_project_type = 'WS' THEN
-				INSERT INTO ve_cat_feature_connec(id, feature_class, epa_default, code_autofill, shortcut_key, link_path, descript, active)
+				INSERT INTO ve_cat_feature_connec(id, system_id, epa_default, code_autofill, shortcut_key, link_path, descript, active)
 				SELECT csv1, csv2, csv3, csv4::boolean, csv5, csv6, csv7, csv8::boolean
 				FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv1 NOT IN (SELECT id FROM cat_feature);
 			ELSIF v_project_type = 'UD' THEN
-				INSERT INTO ve_cat_feature_connec(id, feature_class, code_autofill, double_geom, shortcut_key, link_path, descript, active)
+				INSERT INTO ve_cat_feature_connec(id, system_id, code_autofill, double_geom, shortcut_key, link_path, descript, active)
 				SELECT csv1, csv2, csv3::boolean, csv4::json, csv5, csv6, csv7, csv8::boolean
 				FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv1 NOT IN (SELECT id FROM cat_feature);
 			END IF;
 
 		ELSIF v_fid=447 THEN
 		--gully
-			INSERT INTO ve_cat_feature_gully(id, feature_class, code_autofill, double_geom, shortcut_key, link_path, descript, active)
-			SELECT csv1, csv2, csv3::boolean, csv4::json, csv5, csv6, csv7, csv8::boolean
+			INSERT INTO ve_cat_feature_gully(id, system_id, epa_default, code_autofill, double_geom, shortcut_key, link_path, descript, active)
+			SELECT csv1, csv2,
+				CASE WHEN lower(coalesce(csv3, '')) NOT IN ('true', 'false', 't', 'f', '1', '0') THEN coalesce(csv3, 'GULLY') ELSE 'GULLY' END,
+				CASE WHEN lower(coalesce(csv3, '')) NOT IN ('true', 'false', 't', 'f', '1', '0') THEN csv4::boolean ELSE csv3::boolean END,
+				CASE WHEN lower(coalesce(csv3, '')) NOT IN ('true', 'false', 't', 'f', '1', '0') THEN csv5::json ELSE csv4::json END,
+				CASE WHEN lower(coalesce(csv3, '')) NOT IN ('true', 'false', 't', 'f', '1', '0') THEN csv6 ELSE csv5 END,
+				CASE WHEN lower(coalesce(csv3, '')) NOT IN ('true', 'false', 't', 'f', '1', '0') THEN csv7 ELSE csv6 END,
+				CASE WHEN lower(coalesce(csv3, '')) NOT IN ('true', 'false', 't', 'f', '1', '0') THEN csv8 ELSE csv7 END,
+				CASE WHEN lower(coalesce(csv3, '')) NOT IN ('true', 'false', 't', 'f', '1', '0') THEN csv9::boolean ELSE csv8::boolean END
 			FROM temp_csv WHERE cur_user=current_user AND fid=v_fid AND csv1 NOT IN (SELECT id FROM cat_feature);
 		END IF;
 
