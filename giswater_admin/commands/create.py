@@ -200,7 +200,13 @@ def run(args: argparse.Namespace, out: Out) -> int:  # noqa: C901
 
     assert conn is not None
     try:
-        builder = SchemaBuilder(conn, manifest, params, progress_cb=h.progress_cb_for_args(out, args))
+        builder = SchemaBuilder(
+            conn,
+            manifest,
+            params,
+            progress_cb=h.progress_cb_for_args(out, args),
+            commit_phases=True,
+        )
         result = builder.run()
         if result.ok:
             conn.commit()

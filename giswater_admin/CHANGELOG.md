@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+<<<<<<< HEAD
+=======
+- `cmms` satellite schema: `gw schema addon create|integrate|update|drop --type cmms`. Singleton, one schema per database, integrated with each ws/ud parent. Lockstep `network update` runs it after `am` and before `cm`. Drop unlinks every parent first (visit views, info tab, `satellites.cmms`) and keeps the cmms data. `gw db init` creates `role_cmms`.
+
+### Fixed
+
+- `gw schema main create` commits after each phase and each version folder, so it no longer fails with `out of shared memory` on servers with the default `max_locks_per_transaction`. If the build fails or is cancelled, the partial schema is dropped. If the process is killed, drop it with `gw schema main drop`.
+
+## [0.4.4] - 2026-10-06
+
+### Added
+
+>>>>>>> 68c707f (fix(admin): commit schema creation by phases to avoid running out of locks)
 - `gw schema addon create` and `gw schema addon integrate` accept `--srid`.
   When omitted, integrate reads `sys_version.epsg` from `--parent`; create
   uses the unique EPSG of existing ws/ud schemas (else `25831`).

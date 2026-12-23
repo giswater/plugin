@@ -53,6 +53,28 @@ END $$;
 
 _RESET_ROLE_SQL = "RESET ROLE;"
 
+<<<<<<< HEAD
+=======
+# Session settings changed by init.sql and the patches. A rollback only undoes them
+# back to the last commit, so a failed build with commit_phases restores them itself.
+_SAVE_SESSION_SQL = """
+SELECT string_agg(format('SELECT set_config(%L, %L, false);', name, current_setting(name)), ' ')
+FROM unnest(ARRAY[
+  'search_path', 'statement_timeout', 'check_function_bodies', 'client_min_messages'
+]) AS name
+"""
+
+# Linking a second parent must not replay patches already applied to the satellite.
+# Those patches rename or rebuild objects that belong to the parent linked first.
+_INTEGRATE_PROFILES = frozenset({
+    "integrate",
+    "integrate_sample",
+    "integrate_ws",
+    "integrate_ud",
+    "activate",
+})
+
+>>>>>>> 68c707f (fix(admin): commit schema creation by phases to avoid running out of locks)
 # After RESET ROLE, addon update patches create objects as the installer login,
 # so default privileges set by role_system do not apply. Re-grant and reassign.
 _ADDON_PRIVILEGES_SQL = """
@@ -286,12 +308,24 @@ class SchemaBuilder:
         params: BuildParams,
         progress_cb: ProgressCb | None = None,
         commit_each_file: bool = False,
+        commit_phases: bool = False,
     ) -> None:
         self.conn = conn
         self.manifest = manifest
         self.params = params
         self.progress_cb: ProgressCb = progress_cb or (lambda *_a, **_k: None)
         self.commit_each_file = commit_each_file
+        # A new ws/ud schema in one transaction needs more locks than the default
+        # max_locks_per_transaction gives. Commit per phase and per version folder,
+        # and drop the partial schema if the build does not finish.
+        self.commit_phases = (
+            commit_phases
+            and manifest.kind in ("ws", "ud")
+            and params.run_mode == "new_project"
+            and manifest.profile(params.profile)[:1] == ("load_base",)
+        )
+        self._committed = False
+        self._restore_session_sql = ""
         self._ctx = params.as_ctx()
         # Manifest-level substitutions are layered on top of the engine's
         # baseline (SCHEMA_NAME etc.) and rendered with the context.
@@ -301,6 +335,52 @@ class SchemaBuilder:
     # ------------------------------------------------------------------ public
 
     def run(self) -> BuildResult:
+        if not self.commit_phases:
+            return self._run()
+        fetch = getattr(self.conn, "execute_scalar", None)
+        if callable(fetch):
+            value, ok = fetch(_SAVE_SESSION_SQL)
+            self._restore_session_sql = str(value) if ok and value else ""
+        try:
+            result = self._run()
+        except BaseException:  # includes Ctrl+C in the CLI
+            self._drop_partial_schema()
+            raise
+        if not result.ok:
+            error = self._drop_partial_schema()
+            failure = result.first_failure()
+            if error and failure is not None:
+                failure.error = f"{failure.error}\n{error}"
+        return result
+
+    def _checkpoint(self) -> None:
+        """Release the locks held so far."""
+        if self.commit_phases:
+            self.conn.commit()
+            self._committed = True
+
+    def _drop_partial_schema(self) -> str:
+        """Undo a failed build. Returns an error message when the schema is left behind."""
+        self.conn.rollback()
+        # Nothing committed: the rollback was enough. The schema may also be someone
+        # else's, because CREATE SCHEMA fails in load_base when the name is taken.
+        if not self._committed:
+            return ""
+        schema = self.params.schema_name
+        fx = drop_schema(self.conn, schema, cascade=True)
+        if not fx.ok:
+            self.conn.rollback()
+        if self._restore_session_sql:
+            sql_runner.execute_inline(
+                self.conn, self._restore_session_sql, label="run:restore_session", commit=True
+            )
+        if fx.ok:
+            return ""
+        error = f"Incomplete schema '{schema}' could not be removed, delete it by hand: {fx.error}"
+        logger.error(error)
+        return error
+
+    def _run(self) -> BuildResult:
         phase_ids = self.manifest.profile(self.params.profile)
         result = BuildResult(profile=self.params.profile)
 
@@ -341,6 +421,8 @@ class SchemaBuilder:
                 seen += count
                 if not pr.ok:
                     break  # stop on first failure
+                if not self._is_cancelled():
+                    self._checkpoint()
 
             if self._is_cancelled() and not result.cancelled:
                 result.cancelled = True
@@ -481,6 +563,7 @@ class SchemaBuilder:
                         self.progress_cb(seen, total, fx.path, fx)
                         if not fx.ok:
                             return pr
+            self._checkpoint()
         if not any_file and phase.optional:
             pr.skipped = True
             pr.skipped_reason = "no version folders matched"
