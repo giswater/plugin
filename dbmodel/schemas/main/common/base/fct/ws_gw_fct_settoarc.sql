@@ -166,7 +166,7 @@ BEGIN
 			   AND v_check_graphconfig <> '{"use":[{"nodeParent":"", "toArc":[]}], "ignore":[], "forceClosed":[]}' THEN
 
 			    EXECUTE  'SELECT 1 FROM '||rec||' CROSS JOIN json_array_elements((graphconfig->>''use'')::json) elem 
-			    WHERE (elem->>''nodeParent'')::int4 = '||v_feature_id||' AND '||rec||'_id = '||v_mapzone_id||' LIMIT 1'
+			    WHERE elem->>''nodeParent'' = '||quote_literal(v_feature_id::text)||' AND '||rec||'_id = '||v_mapzone_id||' LIMIT 1'
 			    INTO v_check_graphconfig;
 
 			    IF v_check_graphconfig = '1'  THEN
@@ -176,7 +176,7 @@ BEGIN
 				select json_array_elements_text((elem->>''toArc'')::json) as toarc, elem->>''nodeParent'' as elem
 				from '||rec||'
 				cross join json_array_elements((graphconfig->>''use'')::json) elem
-				where (elem->>''nodeParent'')::int4 = '||v_feature_id||' AND '||rec||'_id = '||v_mapzone_id||')a 
+				where elem->>''nodeParent'' = '||quote_literal(v_feature_id::text)||' AND '||rec||'_id = '||v_mapzone_id||')a 
 				WHERE '||rec||'_id ='||v_mapzone_id||'';
 
 			    END IF;
@@ -208,7 +208,7 @@ BEGIN
 
 						IF v_graphconfig IS NOT NULL AND v_graphconfig::jsonb ? 'use' THEN
 							SELECT COALESCE(json_agg(
-								CASE WHEN (elem->>'nodeParent')::int4 = v_feature_id THEN
+								CASE WHEN elem->>'nodeParent' = v_feature_id::text THEN
 									jsonb_set(
 										elem::jsonb,
 										'{toArc}',

@@ -463,6 +463,7 @@ class GwInfo(QObject):
         tools_gw.load_settings(self.dlg_generic)
         result = tools_gw.build_dialog_info(self.dlg_generic, complet_result, self.my_json, tab_name="tab_none",
                                             enable_actions=True, is_inserting=False)
+        self._mark_epa_to_arc_dialog(self.dlg_generic, complet_result['body']['feature'].get('tableName'))
         # Set variables
         self._get_features(complet_result)
         layer = self.layer
@@ -3357,28 +3358,36 @@ class GwInfo(QObject):
         if not simple:
 
             # Standard mode: Perform backend call and update the dialog
-            w_dma_id = self.dlg_cf.findChild(QWidget, 'tab_data_dma_id')
-            if isinstance(w_dma_id, QComboBox):
-                dma_id = tools_qt.get_combo_value(self.dlg_cf, w_dma_id)
+            # EPA dialogs have no mapzone combos. Null lets gw_fct_settoarc read them from the node.
+            if dialog is getattr(self, 'dlg_cf', None) and self.dlg_cf is not None and not isdeleted(self.dlg_cf):
+                w_dma_id = self.dlg_cf.findChild(QWidget, 'tab_data_dma_id')
+                if isinstance(w_dma_id, QComboBox):
+                    dma_id = tools_qt.get_combo_value(self.dlg_cf, w_dma_id)
+                else:
+                    dma_id = tools_qt.get_text(self.dlg_cf, w_dma_id)
+
+                w_presszone_id = self.dlg_cf.findChild(QComboBox, 'tab_data_presszone_id')
+                presszone_id = tools_qt.get_combo_value(self.dlg_cf, w_presszone_id)
+                w_sector_id = self.dlg_cf.findChild(QComboBox, 'tab_data_sector_id')
+                sector_id = tools_qt.get_combo_value(self.dlg_cf, w_sector_id)
+                w_dqa_id = self.dlg_cf.findChild(QComboBox, 'tab_data_dqa_id')
+                dqa_id = tools_qt.get_combo_value(self.dlg_cf, w_dqa_id)
+                if dqa_id == -1:
+                    dqa_id = "null"
             else:
-                dma_id = tools_qt.get_text(self.dlg_cf, w_dma_id)
+                dma_id = presszone_id = sector_id = dqa_id = None
 
-            w_presszone_id = self.dlg_cf.findChild(QComboBox, 'tab_data_presszone_id')
-            presszone_id = tools_qt.get_combo_value(self.dlg_cf, w_presszone_id)
-            w_sector_id = self.dlg_cf.findChild(QComboBox, 'tab_data_sector_id')
-            sector_id = tools_qt.get_combo_value(self.dlg_cf, w_sector_id)
-            w_dqa_id = self.dlg_cf.findChild(QComboBox, 'tab_data_dqa_id')
-            dqa_id = tools_qt.get_combo_value(self.dlg_cf, w_dqa_id)
-            if dqa_id == -1:
-                dqa_id = "null"
-
+            if not child_type:
+                child_type = self._to_arc_child_type()
             feature = f'"featureType":"{child_type}", "id":"{self.feature_id}"'
             if self._is_empty_to_arc(feat_id):
                 arc_json = 'null'
             else:
                 arc_json = f'"{feat_id}"'
-            extras = (f'"arcId":{arc_json}, "dmaId":"{dma_id}", "presszoneId":"{presszone_id}", "sectorId":"{sector_id}", '
-                      f'"dqaId":"{dqa_id}"')
+            extras = (f'"arcId":{arc_json}, "dmaId":{self._to_arc_json_id(dma_id)}, '
+                      f'"presszoneId":{self._to_arc_json_id(presszone_id)}, '
+                      f'"sectorId":{self._to_arc_json_id(sector_id)}, '
+                      f'"dqaId":{self._to_arc_json_id(dqa_id)}')
             body = tools_gw.create_body(feature=feature, extras=extras)
             json_result = tools_gw.execute_procedure('gw_fct_settoarc', body)
             if json_result is None:
@@ -3405,7 +3414,9 @@ class GwInfo(QObject):
             display = '' if self._is_empty_to_arc(feat_id) else str(feat_id)
             tools_qt.set_widget_text(dialog, widget, display)
             target_json = None
-            if simple and hasattr(self, 'my_json_add') and self.my_json_add is not None:
+            if dialog is getattr(self, 'add_dlg', None) and hasattr(self, 'my_json_add') and self.my_json_add is not None:
+                target_json = self.my_json_add
+            elif simple and hasattr(self, 'my_json_add') and self.my_json_add is not None:
                 target_json = self.my_json_add
             elif hasattr(self, 'my_json') and self.my_json is not None:
                 target_json = self.my_json
@@ -3431,7 +3442,7 @@ class GwInfo(QObject):
         current = tools_qt.get_text(dialog, widget, return_string_null=False) if widget else None
         if self._is_empty_to_arc(current):
             return
-        simple = bool(widget_name and widget_name.startswith('tab_none_'))
+        simple = self._to_arc_dialog_is_simple(dialog, widget_name)
         child_type = None
         if getattr(self, 'complet_result', None):
             child_type = self.complet_result.get('body', {}).get('feature', {}).get('childType')
@@ -3548,12 +3559,42 @@ class GwInfo(QObject):
         if not self._to_arc_edit_allowed(dialog) or not self._tab_allows_set_to_arc(dialog):
             button.setChecked(False)
             return
-        simple = (widget.objectName() or '').startswith('tab_none_')
+        simple = self._to_arc_dialog_is_simple(dialog, widget.objectName())
         option = 'set_to_arc_simple' if simple else 'set_to_arc'
         child_type = None
         if not simple and getattr(self, 'complet_result', None):
             child_type = self.complet_result.get('body', {}).get('feature', {}).get('childType')
         self.get_snapped_feature_id(dialog, button, 've_arc', option, widget.objectName(), child_type)
+
+    def _to_arc_dialog_is_simple(self, dialog, widget_name):
+        """EPA base dialogs write to_arc through gw_fct_settoarc. Other tab_none dialogs only edit the field."""
+        if not (widget_name or '').startswith('tab_none_'):
+            return False
+        return not bool(dialog.property('_gw_to_arc_settoarc'))
+
+    def _mark_epa_to_arc_dialog(self, dialog, table_name):
+        epa_view = str(table_name or '').lower()
+        dialog.setProperty(
+            '_gw_to_arc_settoarc',
+            'dscenario' not in epa_view and any(
+                token in epa_view for token in ('inp_valve', 'inp_pump', 'inp_shortpipe')
+            )
+        )
+
+    def _to_arc_child_type(self):
+        complet = getattr(self, 'complet_result', None) or {}
+        child_type = complet.get('body', {}).get('feature', {}).get('childType')
+        if child_type:
+            return child_type
+        row = tools_db.get_row(f"SELECT node_type FROM node WHERE node_id = {int(self.feature_id)}")
+        if row:
+            return row[0]
+        return child_type
+
+    def _to_arc_json_id(self, value):
+        if value in (None, '', -1, '-1', 'None', 'null'):
+            return 'null'
+        return f'"{value}"'
 
     def _tab_allows_set_to_arc(self, dialog):
         """True when this WS form tab lists actionSetToArc and it is not disabled."""
@@ -4390,6 +4431,7 @@ def add_row_epa(tbl, view, tablename, pkey, dlg, dlg_title, force_action, **kwar
     tools_gw.load_settings(info.add_dlg)
     info.my_json_add = {}
     tools_gw.build_dialog_info(info.add_dlg, result, my_json=info.my_json_add, tab_name="tab_none", enable_actions=True, is_inserting=False)
+    info._mark_epa_to_arc_dialog(info.add_dlg, tablename or view)
 
     # Populate node_id/feature_id
     tools_qt.set_widget_text(info.add_dlg, f'tab_none_{info.feature_type}_id', feature_id)
