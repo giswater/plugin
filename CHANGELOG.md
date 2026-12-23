@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Node insert applies the function saved in the user config dialog (`edit_node_function_vdefault`).
+
 ## [4.19.0] - 2026-12-22
 
 ### Added

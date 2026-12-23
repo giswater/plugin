@@ -1,0 +1,1 @@
+- Node insert reads `edit_node_function_vdefault`, the name saved by the config dialog. Values stored as `node_function_vdefault` move to that name when the user has no dialog value yet.
