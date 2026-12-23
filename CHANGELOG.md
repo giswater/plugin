@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Replace feature works on links. The old link becomes obsolete and the new one keeps its geometry, ends, mapzones and common addfields; the connec or gully stays connected and open psectors point to the new link.
 
+### Fixed
+
+- Mincut manager no longer filters by today's forecast date unless `Next days` is checked. The list emptied on open and the other filters seemed to have no effect (#1016).
+
 ## [4.19.0] - 2026-12-22
 
 ### Added
