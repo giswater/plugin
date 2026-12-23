@@ -14,7 +14,6 @@ UPDATE config_param_system AS t SET label = v.label, descript = v.descript FROM 
     ('admin_crm_schema', 'CRM schema:', 'Variable to check if crm schema exists'),
     ('admin_crm_script_folderpath', 'Folder to store scripts to execute daily:', 'Folder to store scripts to execute daily'),
     ('admin_currency', 'System currency:', 'Type of currency used is this schema to calculate budgets'),
-    ('admin_daily_updates', 'Sys daily updates:', 'Variable to check if daily updates are used'),
     ('admin_daily_updates_mails', 'Daily update mails:', 'Daily update mails'),
     ('admin_exploitation_x_user', 'Enable exploitation x user constrains:', 'Parameters to identify if system has enabled restriction for users in function of exploitation'),
     ('admin_formheader_field', 'Form header filed to use:', 'Field to use as header from every feature_type when getinfofromid. When element and hydrometer, childType is used as text to concat with column. When insert new feature, newText is used to translate the concat text'),
