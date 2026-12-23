@@ -75,9 +75,9 @@ Prefer the same `type` in the PR title.
 
 Once finished, open a PR. GitHub fills the [pull request template](.github/PULL_REQUEST_TEMPLATE.md): mark the type, write a short Summary, complete the Test plan, and link any related issue (`Closes #N` / `Refs #N`). Enable maintainer edits for branch updates. A team member will review your PR, possibly requesting changes before merging.
 
-The **Classify pull requests** workflow labels changed paths (`sql`, `python`, `ui`, `cli`, `ci`, `i18n`) and reads the type from the title. For example, `fix(info): resize the panel` gets `bug` and `feat(cli): list projects` gets `feature`. Other supported types use their own name. The bot checks again after title changes and pushes. It leaves the backport decision to you.
+The **Classify pull requests** workflow labels changed paths (`sql`, `python`, `ui`, `cli`, `ci`, `i18n`) and reads the type from the title. For example, `fix(info): resize the panel` gets `bug` and `feat(cli): list projects` gets `feature`. Other supported types use their own name. The bot checks again after title changes and pushes. It leaves the backport decision to you. PRs from forks are not labeled automatically.
 
-Maintainers can run the workflow manually to classify all open PRs. Test the rules with `node --test .github/scripts/pr-labels.test.cjs` (Node 22).
+Maintainers can run the workflow manually to classify all open PRs, including forks. Test the rules with `node --test .github/scripts/pr-labels.test.cjs` (Node 22).
 
 ### Release lines and backports
 
