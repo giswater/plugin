@@ -435,7 +435,7 @@ BEGIN
 		END IF;
 
 		IF NEW.location_type IS NULL THEN
-			NEW.location_type = (SELECT value FROM config_param_user WHERE parameter = 'connec_location_vdefault' AND cur_user = current_user);
+			NEW.location_type = (SELECT value FROM config_param_user WHERE parameter = 'edit_connec_location_vdefault' AND cur_user = current_user);
 		END IF;
 
 		--Fluid type
