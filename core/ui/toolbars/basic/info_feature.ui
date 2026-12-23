@@ -790,14 +790,6 @@
     <string>Get new parent id</string>
    </property>
   </action>
-  <action name="actionSetToArc">
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-   <property name="text">
-    <string>Set to arc</string>
-   </property>
-  </action>
   <action name="actionMapZone">
    <property name="text">
     <string>MapZone</string>

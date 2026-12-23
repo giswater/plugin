@@ -102,14 +102,6 @@
     <string>Edit</string>
    </property>
   </action>
-  <action name="actionSetToArc">
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-   <property name="text">
-    <string>Set To Arc</string>
-   </property>
-  </action>
  </widget>
  <resources/>
  <connections/>

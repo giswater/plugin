@@ -647,9 +647,8 @@ class GwInfo(QObject):
         self._show_actions(self.dlg_cf, 'tab_data')
         if self.new_feature_id is not None:
             self._enable_action(self.dlg_cf, "actionCentered", False)
-            # FRELEM keeps Set To Arc (visible from tabactions); GENELEM must not get it
-            if not (self.action_set_to_arc and self.action_set_to_arc.isVisible()):
-                self._enable_action(self.dlg_cf, "actionSetToArc", False)
+            # FRELEM keeps Set to arc from tabactions. GENELEM does not.
+            self._sync_set_to_arc_buttons(self.dlg_cf)
 
         btn_cancel = self.dlg_cf.findChild(QPushButton, 'btn_cancel')
         btn_accept = self.dlg_cf.findChild(QPushButton, 'btn_accept')
@@ -770,9 +769,6 @@ class GwInfo(QObject):
         self.action_catalog = self.dlg_cf.findChild(QAction, "actionCatalog")
         self.action_workcat = self.dlg_cf.findChild(QAction, "actionWorkcat")
         self.action_mapzone = self.dlg_cf.findChild(QAction, "actionMapZone")
-        self.action_set_to_arc = self.dlg_cf.findChild(QAction, "actionSetToArc")
-        if self.action_set_to_arc:
-            self.action_set_to_arc.setCheckable(True)
         self.action_get_arc_id = self.dlg_cf.findChild(QAction, "actionGetArcId")
         self.action_get_parent_id = self.dlg_cf.findChild(QAction, "actionGetParentId")
         self.action_centered = self.dlg_cf.findChild(QAction, "actionCentered")
@@ -797,7 +793,6 @@ class GwInfo(QObject):
         tools_gw.add_icon(self.action_catalog, "152")
         tools_gw.add_icon(self.action_workcat, "150")
         tools_gw.add_icon(self.action_mapzone, "158")
-        tools_gw.add_icon(self.action_set_to_arc, "157")
         tools_gw.add_icon(self.action_get_arc_id, "155")
         tools_gw.add_icon(self.action_get_parent_id, "156")
         tools_gw.add_icon(self.action_centered, "104")
@@ -961,9 +956,6 @@ class GwInfo(QObject):
         self.action_mapzone.triggered.connect(
             partial(self._get_catalog, 'new_mapzone', self.tablename, child_type, self.feature_id, list_points,
                     id_name))
-        self.action_set_to_arc.triggered.connect(
-            partial(self.get_snapped_feature_id, dlg_cf, self.action_set_to_arc, 've_arc', 'set_to_arc', 'tab_data_to_arc',
-                    child_type))
         self.action_get_arc_id.triggered.connect(
             partial(self.get_snapped_feature_id, dlg_cf, self.action_get_arc_id, 've_arc', 'arc', 'tab_data_arc_id',
                     child_type))
@@ -1986,8 +1978,7 @@ class GwInfo(QObject):
                 self.new_feature_id = None
                 self._enable_action(dialog, "actionCentered", True)
                 self._enable_action(dialog, "actionAudit", True)
-                if self.action_set_to_arc and self.action_set_to_arc.isVisible():
-                    self._enable_action(dialog, "actionSetToArc", True)
+                self._sync_set_to_arc_buttons(dialog)
                 if self.action_set_geom and self.action_set_geom.isVisible():
                     self._enable_action(dialog, "actionSetGeom", True)
                 global is_inserting  # noqa: F824
@@ -2181,6 +2172,8 @@ class GwInfo(QObject):
 
         except RuntimeError:
             pass
+        finally:
+            self._sync_set_to_arc_buttons(dialog)
 
     def _enable_action(self, dialog, action, enabled):
 
@@ -3359,6 +3352,8 @@ class GwInfo(QObject):
             :param child_type: Feature type context.
             :param simple: If True, only updates the label without backend calls.
         """
+        if not self._to_arc_edit_allowed(dialog):
+            return
         if not simple:
 
             # Standard mode: Perform backend call and update the dialog
@@ -3430,6 +3425,8 @@ class GwInfo(QObject):
 
     def _clear_to_arc(self, dialog, widget_name):
         """Clear the to_arc field without entering edit mode."""
+        if not self._to_arc_edit_allowed(dialog):
+            return
         widget = dialog.findChild(QWidget, widget_name)
         current = tools_qt.get_text(dialog, widget, return_string_null=False) if widget else None
         if self._is_empty_to_arc(current):
@@ -3494,8 +3491,6 @@ class GwInfo(QObject):
         if dialog.findChild(QPushButton, f"{widget.objectName()}_btn_clear"):
             widget.setProperty('_gw_has_clear_to_arc', True)
             return
-        if getattr(self, 'feature_type', None) == 'node' and (widget.objectName() or '').startswith('tab_data_'):
-            self._place_node_to_arc(dialog, widget)
         if isinstance(widget, (QLineEdit, QComboBox)):
             if self._place_clear_to_arc_button_in_layout(dialog, widget, layout_name):
                 return
@@ -3550,6 +3545,9 @@ class GwInfo(QObject):
 
     def _on_set_to_arc_button(self, dialog, widget, button, checked=False):
         """Start the same snap used by the Set to arc toolbar action."""
+        if not self._to_arc_edit_allowed(dialog) or not self._tab_allows_set_to_arc(dialog):
+            button.setChecked(False)
+            return
         simple = (widget.objectName() or '').startswith('tab_none_')
         option = 'set_to_arc_simple' if simple else 'set_to_arc'
         child_type = None
@@ -3557,15 +3555,58 @@ class GwInfo(QObject):
             child_type = self.complet_result.get('body', {}).get('feature', {}).get('childType')
         self.get_snapped_feature_id(dialog, button, 've_arc', option, widget.objectName(), child_type)
 
+    def _tab_allows_set_to_arc(self, dialog):
+        """True when this WS form tab lists actionSetToArc and it is not disabled."""
+        if (global_vars.project_type or '').lower() != 'ws':
+            return False
+        if dialog is not getattr(self, 'dlg_cf', None):
+            return True
+        if not getattr(self, 'visible_tabs', None) or getattr(self, 'tab_main', None) is None:
+            return False
+        current = self.tab_main.currentWidget()
+        if current is None:
+            return False
+        tab_name = current.objectName()
+        for tab in self.visible_tabs:
+            info = self.visible_tabs[tab]
+            if info.get('tabName') != tab_name or info.get('tabactions') is None:
+                continue
+            for act in info['tabactions']:
+                if act.get('actionName') == 'actionSetToArc' and not act.get('disabled'):
+                    return True
+        return False
+
+    def _to_arc_edit_allowed(self, dialog):
+        """Set and clear need role_edit, an editable feature, and the form in edit mode."""
+        if dialog is None or isdeleted(dialog):
+            return False
+        if not tools_os.set_boolean(tools_db.check_role_user('role_edit')):
+            return False
+        complet = getattr(self, 'complet_result', None) or {}
+        permissions = complet.get('body', {}).get('feature', {}).get('permissions') or {}
+        if 'isEditable' in permissions and not tools_os.set_boolean(permissions.get('isEditable')):
+            return False
+        # The feature form and the generic info form follow the pencil. The EPA add dialog does not wire it.
+        if dialog is getattr(self, 'dlg_cf', None) or dialog is getattr(self, 'dlg_generic', None):
+            action_edit = dialog.findChild(QAction, 'actionEdit')
+            if action_edit is not None and not action_edit.isChecked():
+                return False
+        return True
+
     def _sync_set_to_arc_buttons(self, dialog):
-        """Keep Set to arc beside the field on every tab that shows to_arc."""
+        """Show Set to arc and clear only where the old toolbar action was allowed."""
         if dialog is None or isdeleted(dialog):
             return
+        visible = self._tab_allows_set_to_arc(dialog)
+        enabled = visible and self._to_arc_edit_allowed(dialog)
         for button in dialog.findChildren(QPushButton):
-            if not (button.objectName() or '').endswith('_btn_set'):
+            name = button.objectName() or ''
+            if not (name.endswith('_btn_set') or name.endswith('_btn_clear')):
                 continue
-            button.setVisible(True)
-            button.setEnabled(True)
+            button.setVisible(visible)
+            button.setEnabled(enabled)
+            if not enabled and button.isCheckable():
+                button.setChecked(False)
 
     def _make_clear_to_arc_button(self, dialog, widget):
         btn = QPushButton(dialog)
@@ -3638,135 +3679,6 @@ class GwInfo(QObject):
             self._drop_to_arc_side_button(layout, row, btn_col)
 
         self._wrap_clear_to_arc_button(dialog, widget, layout, layout_item)
-
-    def _place_node_to_arc(self, dialog, widget):
-        """Put node to_arc in the second data column.
-
-        Forms with Closed and Broken keep it under those two. The rest keep it first.
-        """
-        target = dialog.findChild(QGridLayout, 'lyt_data_2')
-        if target is None:
-            return
-        source, idx = self._grid_cell_for_to_arc_widget(dialog, widget)
-        if source is None or idx < 0:
-            return
-
-        row, col, rowspan, colspan = source.getItemPosition(idx)
-        label = None
-        label_item = source.itemAtPosition(row, 0)
-        if label_item is not None and isinstance(label_item.widget(), QLabel):
-            label = label_item.widget()
-
-        anchor = self._last_row_for_columns(target, ('closed', 'broken'))
-        if anchor is None:
-            if source is target and row <= self._first_field_row(target, widget, label):
-                return
-            dest = 0
-        else:
-            dest = anchor + 1
-            if source is target and (row == dest or self._next_occupied_row(target, anchor) == row):
-                return
-
-        source.removeWidget(widget)
-        if label is not None:
-            source.removeWidget(label)
-        if anchor is None:
-            self._shift_grid_rows(target, 1)
-        else:
-            self._shift_grid_rows_from(target, dest, 1)
-        dest_col = col if source is target else 1
-        if label is not None:
-            target.addWidget(label, dest, 0)
-        target.addWidget(widget, dest, dest_col, rowspan, colspan)
-        target.setColumnStretch(1, 1)
-
-    def _first_field_row(self, layout, widget, label):
-        """Smallest row that already holds a field in this grid, ignoring @widget and its label."""
-        first = None
-        for index in range(layout.count()):
-            item = layout.itemAt(index)
-            if item is None or item.widget() in (None, widget, label):
-                continue
-            if item.spacerItem() is not None:
-                continue
-            row, _col, _rowspan, _colspan = layout.getItemPosition(index)
-            if first is None or row < first:
-                first = row
-        return first if first is not None else 0
-
-    def _last_row_for_columns(self, layout, columns):
-        """Bottom-most grid row of a field whose column is in @columns."""
-        last = None
-        for index in range(layout.count()):
-            item = layout.itemAt(index)
-            if item is None or item.widget() is None or isinstance(item.widget(), QLabel):
-                continue
-            child = item.widget()
-            column = child.property('columnname')
-            name = child.objectName() or ''
-            matched = column in columns or any(name.endswith('_' + col) for col in columns)
-            if not matched:
-                continue
-            row, _col, _rowspan, _colspan = layout.getItemPosition(index)
-            if last is None or row > last:
-                last = row
-        return last
-
-    def _next_occupied_row(self, layout, after_row):
-        """First row below @after_row that holds a widget."""
-        nxt = None
-        for index in range(layout.count()):
-            item = layout.itemAt(index)
-            if item is None or item.widget() is None:
-                continue
-            row, _col, _rowspan, _colspan = layout.getItemPosition(index)
-            if row <= after_row:
-                continue
-            if nxt is None or row < nxt:
-                nxt = row
-        return nxt
-
-    def _shift_grid_rows(self, layout, delta):
-        """Move every cell down so row 0 is free."""
-        placed = []
-        for index in range(layout.count()):
-            item = layout.itemAt(index)
-            if item is None:
-                continue
-            row, col, rowspan, colspan = layout.getItemPosition(index)
-            placed.append((item.widget(), item.spacerItem(), row, col, rowspan, colspan))
-        for widget, spacer, _row, _col, _rowspan, _colspan in placed:
-            if widget is not None:
-                layout.removeWidget(widget)
-            elif spacer is not None:
-                layout.removeItem(spacer)
-        for widget, spacer, row, col, rowspan, colspan in placed:
-            if widget is not None:
-                layout.addWidget(widget, row + delta, col, rowspan, colspan)
-            elif spacer is not None:
-                layout.addItem(spacer, row + delta, col, rowspan, colspan)
-
-    def _shift_grid_rows_from(self, layout, start, delta):
-        """Move cells at row @start and below down by @delta."""
-        placed = []
-        for index in range(layout.count()):
-            item = layout.itemAt(index)
-            if item is None:
-                continue
-            row, col, rowspan, colspan = layout.getItemPosition(index)
-            if row < start:
-                continue
-            placed.append((item.widget(), item.spacerItem(), row, col, rowspan, colspan))
-        for widget, spacer, _row, _col, _rowspan, _colspan in placed:
-            if widget is not None:
-                layout.removeWidget(widget)
-            elif spacer is not None:
-                layout.removeItem(spacer)
-        for widget, spacer, row, col, rowspan, colspan in placed:
-            if widget is not None:
-                layout.addWidget(widget, row + delta, col, rowspan, colspan)
-            elif spacer is not None:
-                layout.addItem(spacer, row + delta, col, rowspan, colspan)
 
     def _drop_to_arc_side_button(self, layout, row, col):
         """Remove the icon-only button that sits in the cell beside to_arc."""
@@ -4529,15 +4441,6 @@ def add_row_epa(tbl, view, tablename, pkey, dlg, dlg_title, force_action, **kwar
     # Open dlg
     tools_gw.open_dialog(info.add_dlg, dlg_name='info_generic', title=dlg_title)
 
-    # Setup "Set to Arc" action
-    action_set_to_arc = info.add_dlg.findChild(QAction, "actionSetToArc")
-    if action_set_to_arc:
-        action_set_to_arc.setCheckable(True)
-    tools_gw.add_icon(action_set_to_arc, "157")
-
-    action_set_to_arc.triggered.connect(
-        partial(info.get_snapped_feature_id, info.add_dlg, action_set_to_arc, 've_arc', 'set_to_arc_simple', 'tab_none_to_arc',
-                None))
     info._attach_clear_to_arc_buttons(info.add_dlg)
     info._sync_set_to_arc_buttons(info.add_dlg)
 
