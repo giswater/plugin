@@ -1,0 +1,1 @@
+- Arc and node insert read `edit_featureval_location_vdefault`, the name saved by the config dialog. Values stored as `featureval_location_vdefault` move to that name when the user has no dialog value yet.

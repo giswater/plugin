@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Arc and node insert apply the feature location saved in the user config dialog (`edit_featureval_location_vdefault`).
+
 ## [4.19.0] - 2026-12-22
 
 ### Added
