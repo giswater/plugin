@@ -63,6 +63,13 @@ class GwMincutTools:
         tools_gw.load_settings(self.dlg_mincut_man)
 
         self._manage_dlg_widgets(self.complet_result)
+
+        # Disabled, not read-only: the filter and the next days checkbox both rely on isEnabled()
+        spinbox = self.dlg_mincut_man.findChild(QSpinBox, "tab_none_spm_next_days")
+        if spinbox:
+            tools_gw.set_widget_readonly(spinbox, False)
+            spinbox.setEnabled(False)
+
         self.load_tableviews(self.complet_result)
 
         self.tbl_mincut_edit = self.dlg_mincut_man.findChild(QTableView, "tab_none_tbl_mincut_edit")
