@@ -23,6 +23,11 @@ SELECT SCHEMA_NAME.gw_fct_setfeaturereplace($${
 "feature":{"type":"ARC"},
 "data":{"old_feature_id":"2067","workcat_id_end":"work1", "enddate":"2019-05-17","keep_elements":true }}$$)
 
+SELECT SCHEMA_NAME.gw_fct_setfeaturereplace($${
+"client":{"device":4, "infoType":1, "lang":"ES"},
+"feature":{"type":"LINK"},
+"data":{"old_feature_id":"197","feature_type_new":"PIPELINK","featurecat_id":"PVC25-PN16","workcat_id_end":"work1", "enddate":"2019-05-17","keep_elements":true }}$$)
+
 -- fid: 143
 
 */
@@ -113,6 +118,7 @@ v_keep_sys_code boolean;
 v_keep_asset_id boolean;
 v_keep_customer_code boolean;
 v_excluded_columns text;
+v_columns text;
 
 BEGIN
 
@@ -148,6 +154,116 @@ BEGIN
 	IF v_check_featurecat_id IS NOT TRUE THEN
 		EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
 			"data":{"message":"4464", "function":"2714","parameters":null, "is_process":true}}$$);';
+	END IF;
+
+	-- links have no epa, inventory or category columns and no network hangs from them, so they follow their own path.
+	-- The link table is written directly: ve_link would disconnect the connec / gully when the old link is downgraded.
+	IF v_feature_type = 'link' THEN
+
+		SELECT * INTO rec_link FROM link WHERE link_id = v_old_id;
+
+		IF rec_link.state IS DISTINCT FROM 1 THEN
+			EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
+			"data":{"message":"1070", "function":"2714","parameters":{"state_id": '||COALESCE(rec_link.state, 0)||'}, "is_process":true}}$$);';
+		END IF;
+
+		IF v_project_type = 'UD' THEN
+			v_old_featuretype = rec_link.link_type;
+		ELSE
+			SELECT link_type INTO v_old_featuretype FROM cat_link WHERE id = rec_link.linkcat_id;
+		END IF;
+
+		SELECT s.man_table, c.code_autofill INTO v_man_table, v_code_autofill_bool
+		FROM cat_feature c JOIN sys_feature_class s ON c.feature_class = s.id WHERE c.id = v_feature_type_new;
+
+		v_id := (SELECT nextval('SCHEMA_NAME.urn_id_seq'));
+
+		v_code := gw_fct_generate_code('feature', v_feature_type_new, json_strip_nulls(((row_to_json(rec_link)::jsonb - 'code') ||
+			jsonb_build_object('link_id', v_id, 'link_type', v_feature_type_new, 'linkcat_id', v_featurecat_id_new))::json));
+
+		IF v_code_autofill_bool IS TRUE AND v_code IS NULL THEN
+			v_code = v_id;
+		END IF;
+
+		-- downgrade the old link first: only one operative link per connec / gully is allowed (link_feature_id_state1_unique)
+		UPDATE link SET state = 0, state_type = v.id, is_operative = v.is_operative, enddate = v_enddate,
+		workcat_id_end = COALESCE(v_workcat_id_end, workcat_id_end)
+		FROM (SELECT id, is_operative FROM value_state_type WHERE state = 0 ORDER BY id LIMIT 1) v
+		WHERE link_id = v_old_id;
+
+		EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
+                       "data":{"message":"3302", "function":"2714", "parameters":{"v_old_id":"'||v_old_id||'", "v_workcat_id_end":"'||quote_nullable(v_workcat_id_end)||'", "v_enddate":"'||quote_nullable(v_enddate)||'"}, "fid":"'||v_fid||'", "result_id":"'||quote_nullable(v_result_id)||'", "is_process":true}}$$)';
+
+		-- insert the new link, copying the rest of the columns from the old one
+		SELECT string_agg(quote_ident(column_name), ', ') INTO v_columns FROM information_schema.columns
+		WHERE table_schema = v_schemaname AND table_name = 'link' AND column_name NOT IN ('link_id', 'code', 'sys_code', 'link_type',
+		'linkcat_id', 'state', 'state_type', 'is_operative', 'workcat_id', 'workcat_id_end', 'builtdate', 'enddate', 'uuid',
+		'created_at', 'created_by', 'updated_at', 'updated_by');
+
+		EXECUTE 'INSERT INTO link (link_id, code, sys_code, linkcat_id, state, state_type, is_operative, workcat_id, builtdate, uuid, '||
+			CASE WHEN v_project_type = 'UD' THEN 'link_type, ' ELSE '' END||v_columns||')
+			SELECT $1, $2, $3, $4, 1, $5, $6, $7, $8, gen_random_uuid(), '||
+			CASE WHEN v_project_type = 'UD' THEN '$9, ' ELSE '' END||v_columns||' FROM link WHERE link_id = $10'
+		USING v_id, v_code, CASE WHEN v_keep_sys_code THEN rec_link.sys_code END, v_featurecat_id_new, rec_link.state_type, rec_link.is_operative,
+			COALESCE(v_workcat_id_end, rec_link.workcat_id), v_enddate, v_feature_type_new, v_old_id;
+
+		EXECUTE format('INSERT INTO %I (link_id) VALUES (%s) ON CONFLICT (link_id) DO NOTHING', v_man_table, v_id);
+
+		INSERT INTO audit_check_data (fid, result_id, error_message)
+		VALUES (v_fid, v_result_id, concat('New feature ', v_id, ' inserted into link table.'));
+
+		EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
+                       "data":{"message":"3304", "function":"2714", "parameters":{"v_workcat_id_end":"'||quote_nullable(v_workcat_id_end)||'", "v_enddate":"'||quote_nullable(v_enddate)||'"}, "fid":"'||v_fid||'", "result_id":"'||quote_nullable(v_result_id)||'", "is_process":true}}$$)';
+
+		-- copy the addfields both link types have in common
+		v_feature_childtable_name_old := 'man_link_' || lower(v_old_featuretype);
+		v_feature_childtable_name_new := 'man_link_' || lower(v_feature_type_new);
+
+		SELECT string_agg(quote_ident(n.column_name), ', ') INTO v_columns
+		FROM information_schema.columns n
+		JOIN information_schema.columns o ON o.table_schema = n.table_schema AND o.column_name = n.column_name AND o.udt_name = n.udt_name
+		WHERE n.table_schema = v_schemaname AND n.table_name = v_feature_childtable_name_new
+		AND o.table_name = v_feature_childtable_name_old AND n.column_name NOT IN ('id', 'link_id');
+
+		IF v_columns IS NOT NULL THEN
+			EXECUTE format('INSERT INTO %I (link_id, %s) SELECT %s, %s FROM %I WHERE link_id = %s',
+				v_feature_childtable_name_new, v_columns, v_id, v_columns, v_feature_childtable_name_old, v_old_id);
+		END IF;
+
+		IF v_keep_elements IS TRUE THEN
+			UPDATE element_x_link SET link_id = v_id WHERE link_id = v_old_id;
+			GET DIAGNOSTICS v_count = row_count;
+			IF v_count > 0 THEN
+				EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
+                       "data":{"message":"3344", "function":"2714", "parameters":{"v_count":"'||v_count||'"}, "fid":"'||v_fid||'", "result_id":"'||quote_nullable(v_result_id)||'", "is_process":true}}$$)';
+			END IF;
+		END IF;
+
+		-- psectors that are not archived must point to the operative link
+		UPDATE plan_psector_x_connec x SET link_id = v_id FROM plan_psector p
+		WHERE p.psector_id = x.psector_id AND p.status NOT IN (5, 6, 7) AND x.link_id = v_old_id;
+		GET DIAGNOSTICS v_count = row_count;
+
+		IF v_project_type = 'UD' AND v_count = 0 THEN
+			UPDATE plan_psector_x_gully x SET link_id = v_id FROM plan_psector p
+			WHERE p.psector_id = x.psector_id AND p.status NOT IN (5, 6, 7) AND x.link_id = v_old_id;
+			GET DIAGNOSTICS v_count = row_count;
+		END IF;
+
+		IF v_count > 0 THEN
+			INSERT INTO audit_check_data (fid, result_id, error_message)
+			VALUES (v_fid, v_result_id, concat('Replace link id in ', v_count, ' psector relations.'));
+		END IF;
+
+		EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
+                       "data":{"message":"3288", "function":"2714", "is_process":true}}$$)::JSON->>''text''' INTO v_message;
+
+		SELECT json_agg(json_build_object('id', id, 'message', error_message) ORDER BY id) INTO v_result
+		FROM audit_check_data WHERE cur_user = current_user AND fid = v_fid;
+
+		RETURN json_build_object('status', 'Accepted', 'message', json_build_object('level', 3, 'text', v_message), 'version', v_version,
+			'body', json_build_object('form', json_build_object(), 'data', json_build_object('featureId', v_id::text,
+			'info', json_build_object('values', COALESCE(v_result, '[]')::json))));
 	END IF;
 
 	--deactivate connec proximity control

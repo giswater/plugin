@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Replace feature works on links. The old link becomes obsolete and the new one keeps its geometry, ends, mapzones and common addfields; the connec or gully stays connected and open psectors point to the new link.
+
 ## [4.19.0] - 2026-12-22
 
 ### Added
