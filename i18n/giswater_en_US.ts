@@ -8761,12 +8761,12 @@ or they were created by another user:</translation>
 			<translation>tab_delete</translation>
 		</message>
 		<message>
-			<source>tab_infolog</source>
+			<source>tab_log</source>
 			<translation>Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_infolog</source>
-			<translation>tab_infolog</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 		<message>
 			<source>tab_update</source>
@@ -10046,12 +10046,12 @@ or they were created by another user:</translation>
 			<translation>lbl_info</translation>
 		</message>
 		<message>
-			<source>tab_loginfo</source>
+			<source>tab_log</source>
 			<translation>Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_loginfo</source>
-			<translation>tab_loginfo</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 		<message>
 			<source>tab_main</source>
@@ -10538,12 +10538,12 @@ or they were created by another user:</translation>
 			<translation>tab_config</translation>
 		</message>
 		<message>
-			<source>tab_loginfo</source>
+			<source>tab_log</source>
 			<translation>Info Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_loginfo</source>
-			<translation>tab_loginfo</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -10665,12 +10665,12 @@ or they were created by another user:</translation>
 			<translation>tab_config</translation>
 		</message>
 		<message>
-			<source>tab_infolog</source>
+			<source>tab_log</source>
 			<translation>Info Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_infolog</source>
-			<translation>tab_infolog</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -11442,12 +11442,12 @@ or they were created by another user:</translation>
 			<translation>tab_connect</translation>
 		</message>
 		<message>
-			<source>tab_infolog</source>
+			<source>tab_log</source>
 			<translation>Info log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_infolog</source>
-			<translation>tab_infolog</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -11593,12 +11593,12 @@ or they were created by another user:</translation>
 			<translation>rb_space</translation>
 		</message>
 		<message>
-			<source>tab_info</source>
+			<source>tab_log</source>
 			<translation>Info log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_info</source>
-			<translation>tab_info</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 		<message>
 			<source>tab_preview</source>
@@ -12261,12 +12261,12 @@ or they were created by another user:</translation>
 			<translation>tab_config</translation>
 		</message>
 		<message>
-			<source>tab_infolog</source>
+			<source>tab_log</source>
 			<translation>Info Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_infolog</source>
-			<translation>tab_infolog</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -12364,12 +12364,12 @@ or they were created by another user:</translation>
 			<translation>tab_config</translation>
 		</message>
 		<message>
-			<source>tab_loginfo</source>
+			<source>tab_log</source>
 			<translation>Info Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_loginfo</source>
-			<translation>tab_loginfo</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -12467,12 +12467,12 @@ or they were created by another user:</translation>
 			<translation>tab_config</translation>
 		</message>
 		<message>
-			<source>tab_infolog</source>
+			<source>tab_log</source>
 			<translation>Info Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_infolog</source>
-			<translation>tab_infolog</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -12554,12 +12554,12 @@ or they were created by another user:</translation>
 			<translation>tab_config</translation>
 		</message>
 		<message>
-			<source>tab_infolog</source>
+			<source>tab_log</source>
 			<translation>Info Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_infolog</source>
-			<translation>tab_infolog</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -12673,12 +12673,12 @@ or they were created by another user:</translation>
 			<translation>tab_config</translation>
 		</message>
 		<message>
-			<source>tab_infolog</source>
+			<source>tab_log</source>
 			<translation>Info Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_infolog</source>
-			<translation>tab_infolog</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -12800,12 +12800,12 @@ or they were created by another user:</translation>
 			<translation>tab_config</translation>
 		</message>
 		<message>
-			<source>tab_infolog</source>
+			<source>tab_log</source>
 			<translation>Info Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_infolog</source>
-			<translation>tab_infolog</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -12879,12 +12879,12 @@ or they were created by another user:</translation>
 			<translation>tab_del_feature</translation>
 		</message>
 		<message>
-			<source>tab_info_log</source>
+			<source>tab_log</source>
 			<translation>Info log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_info_log</source>
-			<translation>tab_info_log</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -13006,12 +13006,12 @@ or they were created by another user:</translation>
 			<translation>tab_gully</translation>
 		</message>
 		<message>
-			<source>tab_info_log</source>
+			<source>tab_log</source>
 			<translation>Info Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_info_log</source>
-			<translation>tab_info_log</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 		<message>
 			<source>tab_link</source>
@@ -13252,12 +13252,12 @@ or they were created by another user:</translation>
 			<translation>lbl_workcat_id_end</translation>
 		</message>
 		<message>
-			<source>tab_info_log</source>
+			<source>tab_log</source>
 			<translation>Info log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_info_log</source>
-			<translation>tab_info_log</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -13434,12 +13434,12 @@ or they were created by another user:</translation>
 			<translation>tab_file_manager</translation>
 		</message>
 		<message>
-			<source>tab_loginfo</source>
+			<source>tab_log</source>
 			<translation>Info log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_loginfo</source>
-			<translation>tab_loginfo</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -13814,12 +13814,12 @@ or they were created by another user:</translation>
 			<translation>tab_config</translation>
 		</message>
 		<message>
-			<source>tab_infolog</source>
+			<source>tab_log</source>
 			<translation>Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_infolog</source>
-			<translation>tab_infolog</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -14767,12 +14767,12 @@ or they were created by another user:</translation>
 			<translation>tab_flwreg</translation>
 		</message>
 		<message>
-			<source>tab_infolog</source>
+			<source>tab_log</source>
 			<translation>Info log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_infolog</source>
-			<translation>tab_infolog</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 		<message>
 			<source>tab_material</source>
@@ -15623,12 +15623,12 @@ or they were created by another user:</translation>
 			<translation>tab_hydro</translation>
 		</message>
 		<message>
-			<source>tab_loginfo</source>
+			<source>tab_log</source>
 			<translation>Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_loginfo</source>
-			<translation>tab_loginfo</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 		<message>
 			<source>toolBar</source>
@@ -17768,12 +17768,12 @@ or they were created by another user:</translation>
 			<translation>tab_features</translation>
 		</message>
 		<message>
-			<source>tab_infolog</source>
+			<source>tab_log</source>
 			<translation>Info Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_infolog</source>
-			<translation>tab_infolog</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 		<message>
 			<source>tab_material</source>
@@ -18449,12 +18449,12 @@ or they were created by another user:</translation>
 			<translation>tab_duplicate_psector</translation>
 		</message>
 		<message>
-			<source>tab_info_log</source>
+			<source>tab_log</source>
 			<translation>Info log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_info_log</source>
-			<translation>tab_info_log</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -19857,12 +19857,12 @@ or they were created by another user:</translation>
 			<translation>tab_config</translation>
 		</message>
 		<message>
-			<source>tab_loginfo</source>
+			<source>tab_log</source>
 			<translation>Info Log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_loginfo</source>
-			<translation>tab_loginfo</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 	</context>
 	<context>
@@ -20974,12 +20974,12 @@ or they were created by another user:</translation>
 			<translation>Workspace description</translation>
 		</message>
 		<message>
-			<source>tab_info_log</source>
+			<source>tab_log</source>
 			<translation>Info log</translation>
 		</message>
 		<message>
-			<source>tooltip_tab_info_log</source>
-			<translation>tab_info_log</translation>
+			<source>tooltip_tab_log</source>
+			<translation>tab_log</translation>
 		</message>
 		<message>
 			<source>tab_new_workspace</source>
