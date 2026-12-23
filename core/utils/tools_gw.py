@@ -27,7 +27,7 @@ from functools import partial
 from datetime import datetime
 
 from qgis.PyQt.QtCore import Qt, QStringListModel, QVariant, QDate, QRegularExpression, \
-    QItemSelectionModel, QTimer, QUrl
+    QItemSelectionModel, QTimer, QUrl, QEvent
 from qgis.PyQt.QtGui import QCursor, QPixmap, QColor, QStandardItemModel, QIcon, QStandardItem, \
     QIntValidator, QDoubleValidator, QRegularExpressionValidator, QPalette, QFont, QDesktopServices
 from qgis.PyQt.QtSql import QSqlTableModel
@@ -35,7 +35,7 @@ from qgis.PyQt.QtWidgets import QSpacerItem, QSizePolicy, QLineEdit, QLabel, QCo
     QCompleter, QPushButton, QTableView, QFrame, QCheckBox, QDoubleSpinBox, QSpinBox, QDateEdit, QTextEdit, \
     QToolButton, QWidget, QApplication, QMenu, QAction, QDialog, QListWidget, QListWidgetItem, \
     QVBoxLayout, QHeaderView, QTableWidget, QAbstractItemView, \
-    QAbstractScrollArea, QGroupBox
+    QAbstractScrollArea, QGroupBox, QLayout
 from qgis.PyQt.QtXml import QDomDocument
 from qgis.core import Qgis, QgsProject, QgsPointXY, QgsVectorLayer, QgsField, QgsFeature, QgsSymbol, \
     QgsFeatureRequest, QgsSimpleFillSymbolLayer, QgsRendererCategory, QgsCategorizedSymbolRenderer, \
@@ -10014,3 +10014,108 @@ class CustomQgsDateTimeEdit(QgsDateTimeEdit):
             return
 
 # endregion
+
+
+def reflow_manager_toolbar(group_box, widget_names, label_names=(), layout=None):
+    """Keep the opened toolbar on one row. Wrap it only after the info panel narrows that pane."""
+
+    layout = layout if layout is not None else group_box.layout()
+    layout.setSizeConstraint(QLayout.SetNoConstraint)
+    group_box.setMinimumWidth(160)
+    widgets = []
+    for name in widget_names:
+        widget = group_box.findChild(QWidget, name)
+        if widget is None:
+            raise RuntimeError(f"Missing widget {name}")
+        widgets.append(widget)
+    labels = []
+    for name in label_names:
+        label = group_box.findChild(QWidget, name)
+        if label is None:
+            raise RuntimeError(f"Missing widget {name}")
+        labels.append(label)
+    saved = [(layout.itemAt(index), layout.getItemPosition(index)) for index in range(layout.count())]
+    header = group_box.findChild(QWidget, "lbl_psector_name") or group_box.findChild(QWidget, "lbl_workspace_name")
+    state = {"limit": None, "wrapped": False}
+    previous_resize = group_box.resizeEvent
+    previous_show = group_box.showEvent
+
+    def on_event(event):
+        if event.type() == QEvent.Type.Resize:
+            previous_resize(event)
+        else:
+            previous_show(event)
+        if not group_box.isVisible():
+            return
+
+        spacing = layout.horizontalSpacing() if layout.horizontalSpacing() >= 0 else 6
+        margins = layout.contentsMargins()
+        row_width = margins.left() + margins.right()
+        for index, widget in enumerate(widgets):
+            hint = max(widget.sizeHint().width(), widget.minimumSizeHint().width())
+            if index < len(labels):
+                hint = max(hint, labels[index].sizeHint().width(), labels[index].minimumSizeHint().width())
+            row_width += hint + (spacing if index else 0)
+
+        available = group_box.contentsRect().width()
+        if layout is not group_box.layout() and group_box.layout() is not None:
+            outer = group_box.layout().contentsMargins()
+            available -= outer.left() + outer.right()
+        if available <= 1:
+            return
+
+        if state["limit"] is None:
+            splitter = group_box.parentWidget()
+            if splitter is not None and hasattr(splitter, "setSizes") and splitter.count() == 2:
+                info_pane = splitter.widget(1)
+                info_width = max(info_pane.minimumWidth(), info_pane.minimumSizeHint().width(), 1)
+                total = sum(splitter.sizes())
+                if total > info_width:
+                    splitter.setSizes([total - info_width, info_width])
+                    available = group_box.contentsRect().width()
+                    if layout is not group_box.layout() and group_box.layout() is not None:
+                        outer = group_box.layout().contentsMargins()
+                        available -= outer.left() + outer.right()
+            state["limit"] = min(available, row_width)
+            return
+
+        if available >= state["limit"]:
+            if state["wrapped"]:
+                while layout.count():
+                    layout.takeAt(0)
+                for item, position in saved:
+                    layout.addItem(item, *position)
+                state["wrapped"] = False
+            return
+
+        while layout.count():
+            layout.takeAt(0)
+        line = 0
+        if header is not None:
+            line = 1
+        column = 0
+        used = 0
+        columns = 1
+        for index, widget in enumerate(widgets):
+            hint = max(widget.sizeHint().width(), widget.minimumSizeHint().width())
+            if index < len(labels):
+                hint = max(hint, labels[index].sizeHint().width(), labels[index].minimumSizeHint().width())
+            if column > 0 and used + hint > available:
+                line += 2 if labels else 1
+                column = 0
+                used = 0
+            if labels:
+                if index < len(labels):
+                    layout.addWidget(labels[index], line, column)
+                layout.addWidget(widget, line + 1, column)
+            else:
+                layout.addWidget(widget, line, column)
+            column += 1
+            columns = max(columns, column)
+            used += hint + spacing
+        if header is not None:
+            layout.addWidget(header, 0, 0, 1, columns)
+        state["wrapped"] = True
+
+    group_box.resizeEvent = on_event
+    group_box.showEvent = on_event

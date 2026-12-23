@@ -85,6 +85,19 @@ class GwGo2EpaManagerButton(GwAction):
         # Create the dialog
         self.dlg_manager = GwEpaManagerUi(self)
         tools_gw.load_settings(self.dlg_manager)
+        tools_gw.reflow_manager_toolbar(
+            self.dlg_manager.groupBox_2,
+            (
+                "txt_result_id", "cmb_expl", "cmb_network_type", "cmb_status", "date_exec_from",
+                "chk_corporate", "chk_validated", "chk_archived",
+                "btn_edit", "btn_show_inp_data", "btn_toggle_corporate",
+                "btn_toggle_validated", "btn_archive", "btn_delete",
+            ),
+            label_names=(
+                "lbl_result_id", "lbl_expl", "lbl_network_type", "lbl_status", "lbl_date_exec_from",
+            ),
+            layout=self.dlg_manager.groupBox_2.layout().itemAt(0).layout(),
+        )
 
         # Manage widgets
         reg_exp = QRegularExpression(r"^[A-Za-z0-9_]{1,16}$")

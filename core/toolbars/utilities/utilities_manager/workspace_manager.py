@@ -12,7 +12,7 @@ from functools import partial
 from qgis.PyQt.QtGui import QRegularExpressionValidator, QStandardItemModel, QPixmap
 from qgis.PyQt.QtCore import QRegularExpression, QItemSelectionModel
 from qgis.PyQt.QtWidgets import (
-    QLineEdit, QPlainTextEdit, QCheckBox, QAbstractItemView, QTableView, QApplication, QSplitter
+    QLineEdit, QPlainTextEdit, QCheckBox, QAbstractItemView, QTableView, QApplication
 )
 from qgis.core import Qgis
 
@@ -45,6 +45,11 @@ class GwWorkspaceManagerButton(GwAction):
         # Main dialog
         self.dlg_workspace_manager = GwWorkspaceManagerUi(self)
         tools_gw.load_settings(self.dlg_workspace_manager)
+        tools_gw.reflow_manager_toolbar(
+            self.dlg_workspace_manager.groupBox,
+            ("txt_name", "btn_current", "btn_toggle_privacy", "btn_create", "btn_update", "btn_delete"),
+            layout=self.dlg_workspace_manager.groupBox.layout().itemAt(0).layout(),
+        )
 
         self.filter_name = self.dlg_workspace_manager.findChild(QLineEdit, 'txt_name')
         reg_exp = QRegularExpression(r'([^"\'\\\\])*')  # Don't allow " or ' or \ because it breaks the query
@@ -71,12 +76,6 @@ class GwWorkspaceManagerButton(GwAction):
 
         self.dlg_workspace_manager.btn_cancel.clicked.connect(partial(tools_gw.close_dialog, self.dlg_workspace_manager))
         self.dlg_workspace_manager.rejected.connect(partial(tools_gw.save_settings, self.dlg_workspace_manager))
-
-        splitter = self.dlg_workspace_manager.findChild(QSplitter, "workspace_manager_splitter")
-        if splitter is not None:
-            splitter.setChildrenCollapsible(False)
-            splitter.setStretchFactor(0, 3)
-            splitter.setStretchFactor(1, 1)
 
         # Open dialog
         tools_gw.open_dialog(self.dlg_workspace_manager, 'workspace_manager')
