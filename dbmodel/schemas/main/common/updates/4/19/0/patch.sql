@@ -627,3 +627,5 @@ SELECT gw_fct_admin_widen_columns($${"data":{"onBlocked":"skip", "columns":[
 	{"table":"element", "column":"workcat_id", "dataType":"varchar(255)"},
 	{"table":"element", "column":"workcat_id_end", "dataType":"varchar(255)"}
 ]}}$$);
+
+DELETE FROM config_param_system WHERE parameter = 'admin_daily_updates';
