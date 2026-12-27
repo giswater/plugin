@@ -47,6 +47,7 @@ Developed in Python (QGIS plugin) and PL/SQL (PostgreSQL database), the project 
 To work with Giswater, you will need:
 
 - **PostgreSQL**: Ensure to select the pgAdmin component (Database Manager) and PostGIS (Spatial Extension) during installation.
+- **pgRouting 3.8 or higher**: Required PostgreSQL extension. With older versions, mapzones can be calculated wrongly.
 - **QGIS**: Required geoprocessing software.
 
 ## Install
@@ -58,7 +59,7 @@ Since Giswater functions as server-client software, installation is done across 
 Compatible with Windows, Mac, and Linux OS.
 
 - Install PostgreSQL (versions 9.5 to 18).
-- Install PostGIS, pgRouting, and other required PostgreSQL extensions (database-level, once per database):
+- Install PostGIS, pgRouting (3.8 or higher), and other required PostgreSQL extensions (database-level, once per database):
 
   ```sql
   CREATE EXTENSION IF NOT EXISTS postgis;
