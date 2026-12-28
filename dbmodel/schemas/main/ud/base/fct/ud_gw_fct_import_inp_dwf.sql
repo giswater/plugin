@@ -52,13 +52,6 @@ BEGIN
 	  AND csv1 = 'dwfscenario_id'
 	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = v_fid);
 
-	INSERT INTO cat_dwf (id, idval, active)
-	SELECT DISTINCT csv1::integer, 'CSV ' || csv1, true
-	FROM temp_csv
-	WHERE cur_user = current_user AND fid = v_fid AND csv1 IS NOT NULL
-	  AND csv1::integer NOT IN (SELECT id FROM cat_dwf);
-	PERFORM setval('SCHEMA_NAME.cat_dwf_id_seq'::regclass, (SELECT COALESCE(max(id), 1) FROM cat_dwf), true);
-
   	-- starting process
  	FOR rec_csv IN SELECT * FROM temp_csv WHERE cur_user=current_user AND fid = v_fid
 	LOOP
@@ -70,7 +63,7 @@ BEGIN
 
 			-- insert inp_dwf
 			INSERT INTO inp_dwf (dwfscenario_id, node_id, value, pat1, pat2, pat3, pat4)
-			VALUES (rec_csv.csv1::integer, rec_csv.csv2, rec_csv.csv3::numeric, rec_csv.csv4, rec_csv.csv5, rec_csv.csv6, rec_csv.csv7)
+			VALUES (rec_csv.csv1::integer, rec_csv.csv2::integer, rec_csv.csv3::numeric, rec_csv.csv4, rec_csv.csv5, rec_csv.csv6, rec_csv.csv7)
 			ON CONFLICT (node_id, dwfscenario_id) DO UPDATE SET
 				value = EXCLUDED.value, pat1 = EXCLUDED.pat1, pat2 = EXCLUDED.pat2, pat3 = EXCLUDED.pat3, pat4 = EXCLUDED.pat4;
 		END IF;

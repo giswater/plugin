@@ -1,5 +1,5 @@
 id,connectype_id,matcat_id,pnom,dnom,dint,dext,descript,link,brand,model,svg,active,label
-WJOIN-DN25,WJOIN,PVC,16,25,25,32,Service connection,,,,true,
-FOUNTAIN-DN25,FOUNTAIN,PVC,16,25,25,32,Ornamental fountain,,,,true,
-GREENTAP-DN25,GREENTAP,PVC,16,25,25,32,Irrigation tap,,,,true,
-TAP-DN25,TAP,PVC,16,25,25,32,Water tap,,,,true,
+WJOIN-DN25,WJOIN,PVC,16,25,25,32,Service connection,,,,,true,
+FOUNTAIN-DN25,FOUNTAIN,PVC,16,25,25,32,Ornamental fountain,,,,,true,
+GREENTAP-DN25,GREENTAP,PVC,16,25,25,32,Irrigation tap,,,,,true,
+TAP-DN25,TAP,PVC,16,25,25,32,Water tap,,,,,true,

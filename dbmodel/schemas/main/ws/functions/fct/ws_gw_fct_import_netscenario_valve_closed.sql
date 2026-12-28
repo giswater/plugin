@@ -69,13 +69,6 @@ BEGIN
 							"data":{"message":"3858", "function":"3278", "fid":'||v_fid||', "result_id":"'||quote_nullable(v_result_id)||'", "is_process":true}}$$)';
 	ELSE
 
-		INSERT INTO plan_netscenario (netscenario_id, name, active)
-		SELECT DISTINCT csv1::integer, 'CSV ' || csv1, true
-		FROM temp_csv
-		WHERE cur_user = current_user AND fid = v_fid
-		  AND csv1::integer NOT IN (SELECT netscenario_id FROM plan_netscenario);
-		PERFORM setval('SCHEMA_NAME.plan_netscenario_netscenario_id_seq'::regclass, (SELECT COALESCE(max(netscenario_id), 1) FROM plan_netscenario), true);
-
 		IF EXISTS (SELECT 1 FROM temp_csv WHERE cur_user=current_user AND fid = 514 AND csv1::integer IN (SELECT netscenario_id FROM plan_netscenario)) THEN
 			INSERT INTO plan_netscenario_valve(
 			netscenario_id, node_id, closed)

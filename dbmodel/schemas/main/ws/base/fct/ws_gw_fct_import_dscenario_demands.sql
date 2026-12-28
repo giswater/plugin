@@ -73,13 +73,6 @@ BEGIN
 		SELECT dscenario_id INTO v_dscenario_id FROM cat_dscenario WHERE name = v_dscenario_name;
 
 		IF v_dscenario_id is null THEN
-			PERFORM setval('SCHEMA_NAME.cat_dscenario_dscenario_id_seq'::regclass, (SELECT COALESCE(max(dscenario_id), 1) FROM cat_dscenario), true);
-			INSERT INTO cat_dscenario(name, descript, dscenario_type, active, log)
-			VALUES (v_dscenario_name, NULL, 'DEMAND', true, concat('Insert by ', current_user, ' on ', substring(now()::text, 0, 20), ' from import csv file.'))
-			RETURNING dscenario_id INTO v_dscenario_id;
-		END IF;
-
-		IF v_dscenario_id is null THEN
 			EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
    		"data":{"message":"3238", "function":"3254","parameters":null}}$$);';
 		ELSE
