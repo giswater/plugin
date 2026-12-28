@@ -54,8 +54,15 @@ BEGIN
 		PERFORM setval('inp_pattern_value_id_seq', (SELECT max(id) FROM inp_pattern_value), true);
 	END IF;
 
+	-- The CSV dialog can pass the header through as the first row.
+	DELETE FROM temp_csv
+	WHERE cur_user = current_user
+	  AND fid = v_fid
+	  AND csv1 = 'pattern_id'
+	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = v_fid);
+
   	-- starting process
- 	FOR rec_csv IN SELECT * FROM temp_csv WHERE cur_user=current_user AND fid = v_fid
+ 	FOR rec_csv IN SELECT * FROM temp_csv WHERE cur_user=current_user AND fid = v_fid ORDER BY id
 	LOOP
 		IF rec_csv.csv1 IS NOT NULL THEN -- to control those null rows because user has a bad structured csv file (common last lines)
 
@@ -70,17 +77,17 @@ BEGIN
 				-- insert inp_pattern & inp_pattern_value
 				IF v_project_type = 'UD' THEN
 
-					INSERT INTO inp_pattern (pattern_id, pattern_type, observ, expl_id, log) VALUES (rec_csv.csv1, rec_csv.csv2, rec_csv.csv3, rec_csv.csv4::integer,
+					INSERT INTO inp_pattern (pattern_id, pattern_type, observ, expl_id, log) VALUES (rec_csv.csv1, rec_csv.csv2, rec_csv.csv3, NULLIF(rec_csv.csv4, '')::integer,
 					concat('Insert by ',current_user,' on ', substring(now()::text,0,20)));
 
 					INSERT INTO inp_pattern_value (pattern_id, factor_1, factor_2, factor_3, factor_4, factor_5, factor_6, factor_7, factor_8, factor_9, factor_10, factor_11, factor_12,
 					factor_13, factor_14, factor_15, factor_16, factor_17, factor_18, factor_19, factor_20, factor_21, factor_22, factor_23, factor_24) VALUES
-					(rec_csv.csv1, rec_csv.csv5::float, rec_csv.csv6::float, rec_csv.csv7::float, rec_csv.csv8::float, rec_csv.csv9::float
-					, rec_csv.csv10::float, rec_csv.csv11::float, rec_csv.csv12::float, rec_csv.csv13::float, rec_csv.csv14::float, rec_csv.csv15::float, rec_csv.csv16::float, rec_csv.csv17::float
-					, rec_csv.csv18::float, rec_csv.csv19::float, rec_csv.csv20::float, rec_csv.csv21::float, rec_csv.csv22::float, rec_csv.csv23::float, rec_csv.csv24::float, rec_csv.csv25::float
-					, rec_csv.csv26::float, rec_csv.csv27::float, rec_csv.csv28::float);
+					(rec_csv.csv1, NULLIF(rec_csv.csv5, '')::float, NULLIF(rec_csv.csv6, '')::float, NULLIF(rec_csv.csv7, '')::float, NULLIF(rec_csv.csv8, '')::float, NULLIF(rec_csv.csv9, '')::float
+					, NULLIF(rec_csv.csv10, '')::float, NULLIF(rec_csv.csv11, '')::float, NULLIF(rec_csv.csv12, '')::float, NULLIF(rec_csv.csv13, '')::float, NULLIF(rec_csv.csv14, '')::float, NULLIF(rec_csv.csv15, '')::float, NULLIF(rec_csv.csv16, '')::float, NULLIF(rec_csv.csv17, '')::float
+					, NULLIF(rec_csv.csv18, '')::float, NULLIF(rec_csv.csv19, '')::float, NULLIF(rec_csv.csv20, '')::float, NULLIF(rec_csv.csv21, '')::float, NULLIF(rec_csv.csv22, '')::float, NULLIF(rec_csv.csv23, '')::float, NULLIF(rec_csv.csv24, '')::float, NULLIF(rec_csv.csv25, '')::float
+					, NULLIF(rec_csv.csv26, '')::float, NULLIF(rec_csv.csv27, '')::float, NULLIF(rec_csv.csv28, '')::float);
 				ELSE
-					INSERT INTO inp_pattern (pattern_id, observ, tscode, tsparameters, expl_id, log) VALUES (rec_csv.csv1, rec_csv.csv2, null, null, rec_csv.csv3::integer, concat('Insert by ',current_user,' on ', substring(now()::text,0,20)));
+					INSERT INTO inp_pattern (pattern_id, observ, tscode, tsparameters, expl_id, log) VALUES (rec_csv.csv1, rec_csv.csv2, null, null, NULLIF(rec_csv.csv3, '')::integer, concat('Insert by ',current_user,' on ', substring(now()::text,0,20)));
 				END IF;
 
 			ELSIF rec_csv.csv1 IN (SELECT pattern_id FROM inp_pattern) AND rec_csv.csv1 IN (SELECT table_id FROM audit_check_data WHERE fid = v_fid AND cur_user=current_user)   THEN
@@ -90,9 +97,9 @@ BEGIN
 
 					INSERT INTO inp_pattern_value (pattern_id, factor_1, factor_2, factor_3, factor_4, factor_5, factor_6, factor_7, factor_8, factor_9, factor_10, factor_11, factor_12,
 					factor_13, factor_14, factor_15, factor_16, factor_17, factor_18) VALUES
-					(rec_csv.csv1, rec_csv.csv2::float, rec_csv.csv3::float, rec_csv.csv4::float, rec_csv.csv5::float, rec_csv.csv6::float, rec_csv.csv7::float, rec_csv.csv8::float, rec_csv.csv9::float
-					, rec_csv.csv10::float, rec_csv.csv11::float, rec_csv.csv12::float, rec_csv.csv13::float, rec_csv.csv14::float, rec_csv.csv15::float, rec_csv.csv16::float, rec_csv.csv17::float
-					, rec_csv.csv18::float, rec_csv.csv19::float);
+					(rec_csv.csv1, NULLIF(rec_csv.csv2, '')::float, NULLIF(rec_csv.csv3, '')::float, NULLIF(rec_csv.csv4, '')::float, NULLIF(rec_csv.csv5, '')::float, NULLIF(rec_csv.csv6, '')::float, NULLIF(rec_csv.csv7, '')::float, NULLIF(rec_csv.csv8, '')::float, NULLIF(rec_csv.csv9, '')::float
+					, NULLIF(rec_csv.csv10, '')::float, NULLIF(rec_csv.csv11, '')::float, NULLIF(rec_csv.csv12, '')::float, NULLIF(rec_csv.csv13, '')::float, NULLIF(rec_csv.csv14, '')::float, NULLIF(rec_csv.csv15, '')::float, NULLIF(rec_csv.csv16, '')::float, NULLIF(rec_csv.csv17, '')::float
+					, NULLIF(rec_csv.csv18, '')::float, NULLIF(rec_csv.csv19, '')::float);
 				END IF;
 
 			ELSE

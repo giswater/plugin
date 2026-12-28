@@ -299,6 +299,7 @@ class GwFileTransferButton(GwAction):
         self._load_settings_values()
 
         if str(tools_qt.get_text(self.dlg_csv, self.dlg_csv.txt_file_csv)) != 'null':
+            self._apply_detected_delimiter(self.dlg_csv)
             self._preview_csv(self.dlg_csv)
         self.dlg_csv.line.setVisible(False)
         self.dlg_csv.progressBar.setVisible(False)
@@ -412,6 +413,7 @@ class GwFileTransferButton(GwAction):
 
         tools_qt.get_open_file_path(self.dlg_csv, 'txt_file_csv', '*.csv', "Select CSV file")
         self.save_settings_values()
+        self._apply_detected_delimiter(self.dlg_csv)
         self._preview_csv(self.dlg_csv)
 
     def _preview_csv(self, dialog):
@@ -454,11 +456,13 @@ class GwFileTransferButton(GwAction):
         if tools_gw.get_config_parser('btn_csv2pg', 'chk_ignore_header', "user", "session") == 'True':
             self.dlg_csv.chk_ignore_header.setChecked(True)
 
-        if tools_gw.get_config_parser('btn_csv2pg', 'rb_semicolon', "user", "session") == 'True':
+        semicolon = tools_gw.get_config_parser('btn_csv2pg', 'rb_semicolon', "user", "session")
+        space = tools_gw.get_config_parser('btn_csv2pg', 'rb_space', "user", "session")
+        if semicolon == 'True':
             self.dlg_csv.rb_semicolon.setChecked(True)
-        elif tools_gw.get_config_parser('btn_csv2pg', 'rb_space', "user", "session") == 'True':
+        elif space == 'True':
             self.dlg_csv.rb_space.setChecked(True)
-        else:
+        elif semicolon == 'False':
             self.dlg_csv.rb_comma.setChecked(True)
 
         if tools_gw.get_config_parser('btn_csv2pg', 'rb_dec_comma', "user", "session") == 'True':
@@ -481,6 +485,49 @@ class GwFileTransferButton(GwAction):
         sql = (f"DELETE FROM {temp_tablename} "
                f"WHERE fid = '{fid_aux}' AND cur_user = current_user")
         tools_db.execute_sql(sql)
+
+    def _detect_delimiter(self, path, encoding):
+        """ Return the delimiter that splits the first data line into the most columns """
+
+        try:
+            with open(path, 'r', encoding=encoding) as handle:
+                sample = ''
+                for line in handle:
+                    if line.strip():
+                        sample = line
+                        break
+        except (OSError, UnicodeError, LookupError):
+            return None
+        if not sample:
+            return None
+
+        best_delim = None
+        best_cols = 1
+        for delim in (';', ','):
+            cols = len(next(csv.reader([sample], delimiter=delim)))
+            if cols > best_cols:
+                best_delim = delim
+                best_cols = cols
+        if best_delim is None:
+            cols = len(next(csv.reader([sample], delimiter=' ')))
+            if cols > 1:
+                return ' '
+        return best_delim
+
+    def _apply_detected_delimiter(self, dialog):
+        """ Select the delimiter that matches the chosen CSV file """
+
+        path = tools_qt.get_text(dialog, dialog.txt_file_csv)
+        if path is None or path == 'null' or not os.path.exists(path):
+            return
+        encoding = tools_qt.get_text(dialog, dialog.cmb_unicode_list)
+        delimiter = self._detect_delimiter(path, encoding)
+        if delimiter == ';':
+            dialog.rb_semicolon.setChecked(True)
+        elif delimiter == ',':
+            dialog.rb_comma.setChecked(True)
+        elif delimiter == ' ':
+            dialog.rb_space.setChecked(True)
 
     def _get_delimiter(self, dialog):
 

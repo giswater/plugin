@@ -44,13 +44,22 @@ BEGIN
 	DELETE FROM audit_check_data WHERE fid = v_fid AND cur_user=current_user;
 	EXECUTE 'SELECT gw_fct_getmessage($${"client":{"device":4, "infoType":1, "lang":"ES"},"feature":{},
                        "data":{"function":"3170", "fid":"'||v_fid||'", "result_id":"'||quote_nullable(v_result_id)||'", "is_process":true, "is_header":"true"}}$$)';
+
+	-- The CSV dialog can pass the header through as the first row.
+	DELETE FROM temp_csv
+	WHERE cur_user = current_user
+	  AND fid = v_fid
+	  AND csv1 = 'id'
+	  AND csv2 = 'start_date'
+	  AND id = (SELECT min(id) FROM temp_csv WHERE cur_user = current_user AND fid = v_fid);
    
  	-- starting process
 	FOR v_addfields IN SELECT * FROM temp_csv WHERE cur_user=current_user AND fid = v_fid
 	LOOP
 		i = i+1;
 		INSERT INTO v_cat_period (id, start_date, end_date, period_seconds, code) VALUES
-		(v_addfields.csv1, v_addfields.csv2::date, v_addfields.csv3::date, v_addfields.csv4::integer, v_addfields.csv5);			
+		(v_addfields.csv1, v_addfields.csv2::date, v_addfields.csv3::date, v_addfields.csv4::integer, v_addfields.csv5)
+		ON CONFLICT (id) DO NOTHING;			
 	END LOOP;
 
 	-- manage log (fid: v_fid)
