@@ -2965,6 +2965,7 @@ def build_dialog_info(dialog, result, my_json=None, layout_positions=None, tab_n
         elif field['widgettype'] == 'textarea':
             widget = add_textarea(field)
             widget.textChanged.connect(partial(get_values, dialog, widget, my_json))
+            label.setAlignment(Qt.AlignmentFlag.AlignTop)
         elif field['widgettype'] in ('combo', 'combobox'):
             widget = add_combo(field)
             widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)

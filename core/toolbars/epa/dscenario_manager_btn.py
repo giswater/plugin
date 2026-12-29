@@ -14,7 +14,7 @@ from qgis.PyQt.QtGui import QRegularExpressionValidator, QStandardItemModel, QCu
 from qgis.PyQt.QtSql import QSqlTableModel
 from qgis.PyQt.QtCore import Qt, QRegularExpression, QPoint
 from qgis.PyQt.QtWidgets import QTableView, QAbstractItemView, QMenu, QCheckBox, QWidgetAction, QComboBox, QAction, \
-    QShortcut, QApplication, QWidget, QLabel, QGridLayout, QToolButton, QPushButton, QHeaderView
+    QShortcut, QApplication, QWidget, QLabel, QGridLayout, QToolButton, QPushButton, QHeaderView, QTextEdit
 from qgis.PyQt.QtWidgets import QLineEdit
 
 from ..dialog import GwAction
@@ -1090,11 +1090,13 @@ class GwDscenarioManagerButton(GwAction):
         tools_gw.load_settings(self.props_dlg)
         self.my_json_add = {}
         tools_gw.build_dialog_info(self.props_dlg, result, my_json=self.my_json_add)
-        # Disable widgets
-        disabled_widgets = [self.views_dict[view], 'log']
-        for widget in disabled_widgets:
-            widget_name = f"tab_none_{widget}"
-            tools_qt.set_widget_enabled(self.props_dlg, widget_name, False)
+        # Disable the primary key. Keep log enabled so a long textarea can scroll and copy.
+        tools_qt.set_widget_enabled(self.props_dlg, f"tab_none_{self.views_dict[view]}", False)
+        log_widget = self.props_dlg.findChild(QWidget, 'tab_none_log')
+        if log_widget is not None:
+            tools_gw.set_widget_readonly(log_widget, True)
+            if isinstance(log_widget, QTextEdit):
+                log_widget.setMinimumHeight(80)
         self.props_dlg.actionEdit.setVisible(False)
 
         # Signals

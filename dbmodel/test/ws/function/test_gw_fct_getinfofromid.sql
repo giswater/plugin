@@ -11,8 +11,8 @@ SET client_min_messages TO WARNING;
 
 SET search_path = "SCHEMA_NAME", public, pg_catalog;
 
--- Plan for 29 test
-SELECT plan(29);
+-- Plan for 30 test
+SELECT plan(30);
 
 -- Create roles for testing
 CREATE USER plan_user;
@@ -137,6 +137,17 @@ SELECT is(
     "feature":{"tableName":"ve_cat_dscenario", "id":"1"}, "data":{"filterFields":{}, "pageInfo":{}}}$$)::JSON)->>'status',
     'Accepted',
     'Check if gw_fct_getinfofromid --> "tableName":"ve_cat_dscenario" with id returns status "Accepted"'
+);
+
+SELECT is(
+    (SELECT f->>'widgettype'
+     FROM json_array_elements((
+         gw_fct_getinfofromid($${"client":{"device":4, "lang":"", "infoType":1, "epsg":25831}, "form":{},
+         "feature":{"tableName":"ve_cat_dscenario", "id":"1"}, "data":{"filterFields":{}, "pageInfo":{}}}$$)::json
+     )->'body'->'data'->'fields') f
+     WHERE f->>'columnname' = 'log'),
+    'textarea',
+    've_cat_dscenario log field is a textarea'
 );
 
 -- Mapzone manager CREATE form: PK empty / not editable; array fields default to Undefined (0)

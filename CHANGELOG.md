@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Mincut manager no longer filters by today's forecast date unless `Next days` is checked. The list emptied on open and the other filters seemed to have no effect (#1016).
+- Dscenario properties show `log` in a textarea so a long value can be read in full.
 
 ## [4.19.0] - 2026-12-22
 

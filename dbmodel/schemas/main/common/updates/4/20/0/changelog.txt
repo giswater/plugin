@@ -1,0 +1,1 @@
+- Dscenario properties show `log` in a textarea so a long value can be read in full.
