@@ -71,7 +71,11 @@ BEGIN
 
 	--  Move valves to arc
 	RAISE NOTICE 'Starting process of nodarcs';
-	INSERT INTO temp_t_element SELECT * FROM element;
+	-- only visible and operative elements, the same ones that ve_inp_fr* views export. Otherwise the arc is cut for a regulator that is not exported
+	INSERT INTO temp_t_element SELECT e.* FROM element e
+		JOIN vf_element vf ON vf.element_id = e.element_id
+		JOIN value_state_type vst ON vst.id = e.state_type
+		WHERE vst.is_operative IS TRUE;
 
 	-- setting record_new_arc
 	SELECT * INTO rec_new_arc FROM temp_t_arc LIMIT 1;
@@ -102,7 +106,7 @@ BEGIN
 		-- Getting data from node
 		SELECT * INTO rec_node FROM temp_t_node WHERE node_id = rec_flowreg.node_id::text;
 
-		SELECT max(flwreg_length) INTO max_flwreg_length FROM man_frelem WHERE node_id=rec_flowreg.node_id AND to_arc=rec_flowreg.to_arc;
+		SELECT max(flwreg_length) INTO max_flwreg_length FROM man_frelem JOIN temp_t_element USING (element_id) WHERE node_id=rec_flowreg.node_id AND to_arc=rec_flowreg.to_arc;
 		
 		IF arc_geom_old_node != rec_flowreg.node_id OR arc_geom_old_to_arc2 != rec_flowreg.to_arc THEN
 			SELECT the_geom INTO v_geom FROM temp_t_arc WHERE arc_id=rec_flowreg.to_arc::text;
